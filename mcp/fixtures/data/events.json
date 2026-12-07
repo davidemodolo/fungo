@@ -1,0 +1,79 @@
+[
+ {
+  "id": "e01",
+  "title": "Standup",
+  "start": "2026-12-07T09:30:00",
+  "end": "2026-12-07T09:45:00",
+  "attendees": [
+   "Anna Gialli",
+   "Mario Rossi",
+   "Giulia Bianchi"
+  ]
+ },
+ {
+  "id": "e02",
+  "title": "Lunch with Anna",
+  "start": "2026-12-07T13:00:00",
+  "end": "2026-12-07T14:00:00"
+ },
+ {
+  "id": "e03",
+  "title": "Dentist",
+  "start": "2026-12-08T09:30:00",
+  "end": "2026-12-08T10:30:00"
+ },
+ {
+  "id": "e04",
+  "title": "Budget review (Mario)",
+  "start": "2026-12-10T15:00:00",
+  "end": "2026-12-10T16:00:00",
+  "attendees": [
+   "Mario Rossi"
+  ]
+ },
+ {
+  "id": "e05",
+  "title": "Gym",
+  "start": "2026-12-07T18:30:00",
+  "end": "2026-12-07T19:30:00"
+ },
+ {
+  "id": "e06",
+  "title": "Team retro",
+  "start": "2026-12-08T11:00:00",
+  "end": "2026-12-08T12:00:00",
+  "attendees": [
+   "Anna Gialli",
+   "Mario Rossi",
+   "Giulia Bianchi",
+   "Luca Neri"
+  ]
+ },
+ {
+  "id": "e07",
+  "title": "Call with Giulia",
+  "start": "2026-12-09T10:00:00",
+  "end": "2026-12-09T10:30:00",
+  "attendees": [
+   "Giulia Bianchi"
+  ]
+ },
+ {
+  "id": "e08",
+  "title": "Parent meeting",
+  "start": "2026-12-14T17:30:00",
+  "end": "2026-12-14T18:30:00"
+ },
+ {
+  "id": "e09",
+  "title": "Flight to Rome",
+  "start": "2026-12-18T07:10:00",
+  "end": "2026-12-18T08:30:00"
+ },
+ {
+  "id": "e10",
+  "title": "Dinner Saturday",
+  "start": "2026-12-12T20:30:00",
+  "end": "2026-12-12T22:00:00"
+ }
+]
