@@ -176,10 +176,28 @@ body.thinking[data-page="wizard"] .aura { opacity: 1; }
 .more-prompts .link { min-height: 32px; padding: 4px 6px; }
 .card-actions .btn { padding: 8px 18px; line-height: 1.3; text-align: center; }
 
+/* Home: columns centred on their own, cards of their own width leaning towards the middle */
+.flow { display: flex; gap: 18px; align-items: center; justify-content: center; max-width: 1080px; margin: 0 auto; width: 100%; }
+.flow .col { flex: 1 1 0; min-width: 0; max-width: 350px; display: flex; flex-direction: column; gap: 14px;
+  animation: float 9s ease-in-out infinite alternate; }
+.flow .col:first-child:not(:last-child) { align-items: flex-end; }
+.flow .col:last-child:not(:first-child) { align-items: flex-start; }
+.flow .col:nth-child(2):not(:last-child) { align-items: center; animation-duration: 11s; animation-delay: -4s; }
+.flow .col:nth-child(3) { animation-duration: 10s; animation-delay: -7s; }
+.flow .card { margin: 0; width: 100%; }
+.flow .card.note { width: auto; max-width: 100%; }
+/* a small sideways nudge, so the edges do not line up like a table */
+.flow .card:nth-child(3n+2) { margin-inline: 8px 0; } .flow .card:nth-child(3n) { margin-inline: 0 10px; }
+/* action cards open on tap to show the feedback row and "Why this?" */
+.flow .card:has(> .card-foot):not(.note) { cursor: pointer; }
+.flow .card:not(.note):not(.open) > .card-foot, .flow .card:not(.open) > .why { display: none; }
+.flow .card:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@keyframes float { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+@media (max-width: 679px) { .flow .col { align-items: stretch; } .flow .card.note { width: 100%; } .flow .card { margin-inline: 0 !important; } }
 /* Few cards on a wide screen: keep them in the middle of the page, like a desk */
 @media (min-width: 900px) {
   .page-home.few { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding-top: 40px; }
-  .page-home .board { columns: 3 280px; max-width: 1000px; margin: 0 auto; width: 100%; }
+  .page-home.few .flow { flex: 1; }
 }
 .inset { background: var(--card-in); border-radius: var(--r-in); padding: 10px 12px; display: grid; gap: 6px; }
 .kv { display: grid; grid-template-columns: minmax(80px, 30%) 1fr; gap: 10px; font-size: 13.5px; align-items: baseline; }
@@ -443,3 +461,4 @@ a.ext::after { content: " \2197"; }
 /* An approval prepared in a chat sits under the answer that prepared it. */
 .msg .inline-approval { margin-top: 12px; }
 .msg .inline-approval .card { margin: 0; }
+

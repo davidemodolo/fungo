@@ -11,7 +11,11 @@ chrome, one black button for the action that matters, a warm glow while the assi
 - **No tab bar.** A dock at the bottom of every screen: Home/Chat toggle on the left, the *Ask
   Fungo* pill in the middle (the only text input, with photo and voice), a Menu button on the
   right that opens a sheet with Approvals, Memory, Apps, Activity, Settings.
-- **Home is a board of cards.** Pending approvals are cards too, at the top, with Deny and Approve.
+- **Home is loose, not a grid.** Cards float in up to three columns, each centred on its own so
+  they start at different heights, with a slow drift (off with reduced motion). What needs the
+  user (approvals, urgent cards) goes in the middle column, the rest in the shortest one. Action
+  cards show only what they are about; feedback and "Why this?" open on tap. Pending approvals
+  are cards too, with Deny and Approve.
 - **Two kinds of card.** Low priority cards with nothing to do are *notes*: one glanceable line
   that opens on tap. Cards with something to do show their prompts; the black button is kept for
   Approve only. Card text may use `**bold**` and app tags (`[mail]`, `[calendar]`, `[notes]`) that
