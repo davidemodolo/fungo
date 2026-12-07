@@ -53,11 +53,20 @@ if [[ -z "$(get NTFY_PASSWORD)" ]]; then
   set_var NTFY_AUTH_ACCESS "$user:$topic:rw"
 fi
 
-# Tailscale address and name (needs tailscale on the host; skip silently otherwise).
-if [[ -z "$(get BIND_IP)" ]] && command -v tailscale >/dev/null; then
+# Tailscale address and name (needs tailscale on the host; skip silently otherwise). They are set
+# when empty, and updated when the machine was renamed in Tailscale (the stored name is a
+# *.ts.net name that is no longer this machine's).
+if command -v tailscale >/dev/null; then
   ip="$(tailscale ip -4 2>/dev/null | head -1 || true)"
   name="$(tailscale status --json 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)"
-  if [[ -n "$ip" && -n "$name" ]]; then
+  old="$(get CADDY_SITE_ADDRESS | tr -d "'")"
+  if [[ -n "$ip" && -n "$name" && "$old" == *.ts.net && "$old" != "$name" ]]; then
+    for k in BIND_IP CADDY_SITE_ADDRESS PUBLIC_URL CADDY_NTFY_SITE_ADDRESS NTFY_PUBLIC_URL; do
+      sed -i "s|^$k=.*|$k=|" .env
+    done
+    echo "Tailscale name changed: $old -> $name"
+  fi
+  if [[ -z "$(get BIND_IP)" && -n "$ip" && -n "$name" ]]; then
     set_var BIND_IP "$ip"
     set_var CADDY_SITE_ADDRESS "$name"
     set_var PUBLIC_URL "https://$name"

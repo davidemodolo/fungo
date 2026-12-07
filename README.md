@@ -75,7 +75,8 @@ The app needs HTTPS (camera, microphone, installable PWA). In the Tailscale admi
 **MagicDNS** and **HTTPS Certificates** for your tailnet. Caddy then gets the certificate of
 `*.ts.net` name from the host's Tailscale (`compose.tailscale.yaml` mounts its socket). Enabling it
 publishes the machine name in public certificate transparency logs, so read the Tailscale page
-before you switch it on.
+before you switch it on, and give the machine a neutral name first (*Machines, Edit machine name*
+in the admin console). After a rename run `make init` again: it picks up the new name.
 
 ### The GPU must be free
 
