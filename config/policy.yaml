@@ -1,0 +1,55 @@
+# Gatekeeper policy: the only place that decides what a tool is. MCP annotations are ignored.
+# mode: read_only (write tools hidden) | review (writes wait for approval, default) | read_write
+# Any tool that is not listed counts as write.
+connectors:
+  mail:
+    url: http://mcp-mail:8000/mcp
+    account: personal
+    mode: review
+    default_unknown: write
+    tools:
+      search_messages: read
+      get_message: read
+      check_connection: read
+      send_message: write
+      move_message: write
+  calendar:
+    url: http://mcp-calendar:8000/mcp
+    mode: review
+    default_unknown: write
+    tools:
+      list_events: read
+      check_connection: read
+      create_event: write
+  notes:
+    url: http://mcp-notes:8000/mcp
+    mode: review
+    default_unknown: write
+    tools:
+      list_notes: read
+      read_note: read
+      search_notes: read
+      write_note: write          # the connector only accepts paths inside Fungo/
+  files:
+    url: http://mcp-files:8000/mcp
+    mode: read_only
+    default_unknown: write
+    tools:
+      list_files: read
+      read_file: read
+      search_files: read
+  search:
+    url: http://mcp-search:8000/mcp
+    mode: read_write             # only reads data from the public web
+    default_unknown: write
+    tools:
+      web_search: read
+  fetch:
+    url: http://mcp-fetch:8000/mcp
+    mode: read_write
+    default_unknown: write
+    tools:
+      fetch: read
+limits:
+  write_per_hour: 20
+  pending_expiry_hours: 24
