@@ -1,0 +1,25 @@
+[project]
+name = "fungo-mcp"
+version = "0.1.0"
+description = "MCP connectors and test fixtures for Fungo"
+requires-python = ">=3.12"
+dependencies = ["mcp>=1.30,<2", "httpx>=0.28", "uvicorn>=0.34", "icalendar>=6", "recurring-ical-events>=3",
+                "cryptography>=46", "caldav>=2"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "radicale>=3"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["fungo_mcp"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]
+
+[tool.ruff]
+line-length = 100
