@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 
+from . import resolve
 from .db import DB
 from .gk import Gatekeeper
 from .llm import LLMUnavailable, Router
@@ -161,6 +162,8 @@ class Agent:
                         args = {}
                     yield {"type": "tool", "name": c["name"], "status": "running"}
                     result = await self._run_tool(c["name"], args)
+                    if result.get("status") == "ok" and "__" in c["name"]:   # ran freely, no approval
+                        resolve.after_action(self.db, *c["name"].split("__", 1), args)
                     yield {"type": "tool", "name": c["name"], "status": result.get("status", "ok"),
                            "action_id": result.get("action_id")}
                     if result.get("status") == "pending_confirmation" and result.get("action_id"):

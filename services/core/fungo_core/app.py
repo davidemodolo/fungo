@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, Up
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from . import accounts, auth, notify, telegram
+from . import accounts, auth, notify, resolve, telegram
 from .agent import Agent
 from .collectors import Collectors
 from .config import cfg
@@ -304,7 +304,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     # ---- cards ---------------------------------------------------------------------------
     @app.get("/api/cards", dependencies=[Depends(require)])
     async def cards(status: str = "active"):
-        where = "status!='dismissed'" if status == "active" else "1=1"
+        where = "status NOT IN ('dismissed', 'done')" if status == "active" else "1=1"
         rows = d.db.q(f"SELECT * FROM cards WHERE {where} ORDER BY priority DESC, id DESC LIMIT 100")
         for r in rows:
             r["suggested_prompts"] = json.loads(r.pop("suggested_prompts_json") or "[]")
@@ -383,9 +383,16 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
         except httpx.HTTPStatusError as e:
             raise HTTPException(e.response.status_code, "Unknown action") from e
 
+    async def approve_action(aid: str) -> Any:
+        res = await d.gk.admin("POST", f"/actions/{aid}/approve")
+        if isinstance(res, dict) and res.get("status") == "executed":
+            a = await d.gk.admin("GET", f"/actions/{aid}")
+            res["resolved_cards"] = resolve.after_action(d.db, a["connector"], a["tool"], a["args"])
+        return res
+
     @app.post("/api/actions/{aid}/approve", dependencies=[Depends(require)])
     async def approve(aid: str):
-        return await d.gk.admin("POST", f"/actions/{aid}/approve")
+        return await approve_action(aid)
 
     @app.post("/api/actions/{aid}/deny", dependencies=[Depends(require)])
     async def deny(aid: str):
@@ -476,7 +483,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
                 kind, ident, token):
             raise HTTPException(401, "unauthorized")
         if kind == "approve":
-            await d.gk.admin("POST", f"/actions/{ident}/approve")
+            await approve_action(ident)
         elif kind == "deny":
             await d.gk.admin("POST", f"/actions/{ident}/deny")
         else:
