@@ -44,3 +44,18 @@ def credentials(name: str) -> dict:
     if not SECRET_FILE.exists():
         return {}
     return open_sealed(SECRET_FILE.read_bytes(), os.environ.get("SECRETS_KEY", ""), name)
+
+
+def seal(data: dict, master: str, name: str) -> bytes:
+    nonce = os.urandom(12)
+    return base64.b64encode(nonce + AESGCM(account_key(master, name)).encrypt(
+        nonce, json.dumps(data).encode(), name.encode()))
+
+
+def save_credentials(name: str, data: dict) -> None:
+    """Write back credentials that changed (a refreshed OAuth token). Only connectors whose folder
+    is mounted read-write can do this. Atomic, because core may read the file at the same time."""
+    tmp = SECRET_FILE.with_name(f".{os.getpid()}.{os.urandom(4).hex()}.tmp")
+    tmp.write_bytes(seal(data, os.environ.get("SECRETS_KEY", ""), name))
+    os.chmod(tmp, 0o600)
+    tmp.replace(SECRET_FILE)

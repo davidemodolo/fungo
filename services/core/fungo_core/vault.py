@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-ACCOUNTS = ("mail", "calendar")
+ACCOUNTS = ("mail", "calendar", "spotify")
 
 
 def account_key(master: str, name: str) -> bytes:

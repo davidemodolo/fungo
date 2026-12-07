@@ -29,7 +29,7 @@ The screenshots come from the test stack with demo data (`make screenshots`).
 - **Chat** with text, photos and voice messages. Each answer says if it ran locally or in the cloud.
 - **Memory** you can read and edit (`PROFILE.md`, `INSTRUCTIONS.md`, `MEMORY.md`), plus a nightly
   "dreaming" pass that keeps what is worth remembering from your conversations.
-- **Apps** through MCP: email, calendar, notes, files, web search, web pages. Mail and calendar
+- **Apps** through MCP: email, calendar, notes, files, web search, web pages, Spotify. Mail and calendar
   are connected from the app with an app password, no developer account needed.
 - **Permissions**: every app is *read only*, *ask first* (default) or *free*. Anything that
   changes the outside world waits for your approval, on Home or in a push notification.
@@ -46,7 +46,7 @@ phone / laptop (PWA) --Tailscale HTTPS--> caddy --> core (API, agent, scheduler,
                                                       |-- embeddings, whisper (CPU)
                                                       |-- ntfy (push notifications)
                                                       '-- gatekeeper (permissions, approvals, audit)
-                                                              '-- mcp-mail, calendar, notes, files, search, fetch
+                                                              '-- mcp-mail, calendar, notes, files, search, fetch, spotify
 ```
 
 The **gatekeeper** is the only door between the assistant and your apps. Background jobs get a
@@ -111,6 +111,14 @@ separate password you can revoke at any time: there are presets for Gmail, iClou
 and an "Other" form for any IMAP/SMTP and CalDAV provider. With CalDAV (iCloud, Fastmail,
 Nextcloud...) Fungo can also create events; Gmail's calendar is read only through its secret iCal
 address. The passwords are sealed on disk (ADR 0010) and never shown again.
+
+### Spotify (optional)
+
+Fungo can tell you what is playing, search, and play, pause or skip music on your phone, computer
+or speakers. Spotify does not let an open source project share one key, so you create your own
+app once: *Menu, Apps, Spotify* shows the steps and the Redirect URI to paste. You need Spotify
+Premium, and your app works for up to 5 Spotify accounts that you add in its User Management.
+Playback controls run without approval; you can change that in *Menu, Apps*. See ADR 0012.
 
 ## Everyday commands
 

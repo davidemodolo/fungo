@@ -221,6 +221,7 @@ details.more pre { margin-top: 8px; background: var(--card-in); border-radius: 1
 .t-mail { background: linear-gradient(180deg, #4b93ff, var(--mail)); }
 .t-notes { background: linear-gradient(180deg, #ffd766, var(--notes)); color: #5b4300; }
 .t-files { background: linear-gradient(180deg, #7fb2ff, #5b8def); }
+.t-music { background: linear-gradient(180deg, #4fd889, #1f9d55); }
 .t-web { background: linear-gradient(180deg, #a4adb7, var(--web)); }
 .t-soft { background: var(--soft); color: var(--ink-80); }
 .t-cal { background: var(--cal); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 0; line-height: 1; }
@@ -462,3 +463,25 @@ a.ext::after { content: " \2197"; }
 .msg .inline-approval { margin-top: 12px; }
 .msg .inline-approval .card { margin: 0; }
 
+/* Numbered setup steps in a sheet (Spotify). */
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-80); }
+.steps code.copy { display: block; margin: 4px 0 2px; padding: 6px 8px; border-radius: 8px; background: var(--soft);
+  font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+
+/* Now playing (Spotify) on Home: one compact row tinted with the cover's colour. */
+.card.music { --tint: #2b2d31; flex-direction: row; align-items: center; gap: 12px; padding: 9px 12px 9px 9px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 88%, #fff) 0%, var(--tint) 70%);
+  color: #fff; transition: background .6s ease; }
+.flow .card.music { width: auto; max-width: 100%; min-width: min(100%, 270px); }
+.music .cover { flex: none; width: 46px; height: 46px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  background: rgba(255,255,255,.12); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.music .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.music .meta { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.music .meta b { font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music .meta small { font-size: 12px; color: rgba(255,255,255,.72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music .mbtn { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #fff;
+  display: grid; place-items: center; cursor: pointer; }
+.music .mbtn.main { width: 36px; height: 36px; background: rgba(255,255,255,.18); }
+.music .mbtn .icon { fill: currentColor; stroke-width: 2.6; }
+.music .mbtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.music.paused .cover { opacity: .8; }

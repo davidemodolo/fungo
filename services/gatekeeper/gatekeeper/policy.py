@@ -21,6 +21,9 @@ class ConnectorPolicy:
     summaries: dict[str, str] = field(default_factory=dict)
     default_unknown: str = WRITE
     headers: dict[str, str] = field(default_factory=dict)
+    # Own hourly write budget, kept apart from the shared one (for harmless, frequent writes such
+    # as skipping a song). None: the connector counts against limits.write_per_hour.
+    write_per_hour: int | None = None
 
     def classify(self, tool: str) -> str:
         cls = self.tools.get(tool)
@@ -65,6 +68,7 @@ def load_policy(path: str | Path) -> Policy:
             summaries=summaries,
             default_unknown=c.get("default_unknown", WRITE),
             headers=c.get("headers") or {},
+            write_per_hour=int(c["write_per_hour"]) if c.get("write_per_hour") is not None else None,
         )
     limits = raw.get("limits") or {}
     return Policy(

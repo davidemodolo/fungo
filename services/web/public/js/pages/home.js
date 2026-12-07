@@ -4,6 +4,7 @@
 import { api } from "../api.js";
 import { h, ago, toast, tile, icon, orb, richText, avatars, facts, PRETTY } from "../ui.js";
 import { approvalCard } from "./actions.js";
+import { player } from "./player.js";
 
 const isNote = (c) => c.priority <= 1 && !c.suggested_prompts.length;
 const greeting = () => { const hr = new Date().getHours(); return hr < 5 ? "Good night" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"; };
@@ -19,6 +20,8 @@ export async function home(main, { dock }) {
     h("p", { class: "date" }, new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }), summary)), flow);
 
   let first = [], rest = [];
+  // What is playing on Spotify, if connected: one more floating card, refreshed on its own.
+  const music = player(main, () => load());
   const cols = () => (innerWidth >= 1040 ? 3 : innerWidth >= 680 ? 2 : 1);
   let shown = 0;
   function lay(force, tries = 0) {
@@ -37,13 +40,13 @@ export async function home(main, { dock }) {
   addEventListener("resize", onResize);
 
   async function load() {
-    const [cards, acts] = await Promise.all([api("/api/cards"), api("/api/actions?status=pending")]);
+    const [cards, acts] = await Promise.all([api("/api/cards"), api("/api/actions?status=pending"), music.refresh()]);
     const pending = acts.filter((a) => a.status === "pending");
     const fresh = cards.filter((c) => c.status === "new").length;
     summary.textContent = pending.length || cards.length
       ? " · " + ([pending.length ? `${pending.length} waiting for your approval` : "", fresh ? `${fresh} new` : ""].filter(Boolean).join(", ") || "all caught up")
       : "";
-    if (!pending.length && !cards.length) {
+    if (!pending.length && !cards.length && !music.active) {
       first = []; rest = []; shown = 0;
       flow.replaceChildren(h("div", { class: "empty-home" }, orb("idle", 150),
         h("p", {}, "Nothing needs you right now."),
@@ -52,7 +55,7 @@ export async function home(main, { dock }) {
     }
     const urgent = (c) => !isNote(c) && c.priority >= 3;
     first = [...pending.map((a) => approvalCard(a, load)), ...cards.filter(urgent).map(card)];
-    rest = cards.filter((c) => !urgent(c)).map(card);
+    rest = [...(music.active ? [music.el] : []), ...cards.filter((c) => !urgent(c)).map(card)];
     main.classList.toggle("few", pending.length + cards.length <= 9);
     lay(true);
   }

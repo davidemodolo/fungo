@@ -57,7 +57,8 @@ running). Sqush itself was not measured under the full 8 GB `CACHE_RAM` setup.
 ## Known limits and open points
 
 - Gmail's calendar is read only (iCal address): writing needs CalDAV, which Google offers only with OAuth ("Connect Google", planned, bring your own client).
-- Next, agreed: `install.sh` and `INSTALL.md` (one command or one prompt to an agent), then "Connect Google" and Spotify with the user's own clients.
+- Spotify is connected with the user's own app (ADR 0012): Premium needed, at most 5 accounts per app, no playlist editing yet.
+- Next, agreed: `install.sh` and `INSTALL.md` (one command or one prompt to an agent), then "Connect Google" with the user's own client.
 - Phase 5 (advanced features) not started: only on request.
 - Proactive quality: on the real model, Mario's unanswered mail was folded into a calendar card
   instead of getting its own high priority reply card.

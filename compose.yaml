@@ -192,6 +192,17 @@ services:
       - ${STATE_DIR:-./data}/secrets/calendar:/run/fungo:ro
     mem_limit: 256m
 
+  mcp-spotify:
+    image: fungo/mcp:local
+    <<: [*restart, *logging, *user]
+    command: ["python", "-m", "fungo_mcp.spotify"]
+    environment:
+      SECRETS_KEY: ${SECRETS_KEY:-}
+    volumes:
+      # Read-write: the connector saves the refreshed access token here (ADR 0012).
+      - ${STATE_DIR:-./data}/secrets/spotify:/run/fungo
+    mem_limit: 256m
+
   searxng:
     image: searxng/searxng:latest@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581
     <<: [*restart, *logging]

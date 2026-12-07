@@ -19,7 +19,7 @@ set_var() { # set_var KEY VALUE  (only when currently empty)
 rand() { openssl rand -hex "${1:-24}"; }
 
 # Data folders must belong to the host user, or Docker would create them as root.
-mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar}
+mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar,secrets/spotify}
 for kv in FUNGO_UID:"$(id -u)" FUNGO_GID:"$(id -g)"; do
   k="${kv%%:*}"; v="${kv#*:}"
   grep -q "^$k=" .env || echo "$k=$v" >> .env
