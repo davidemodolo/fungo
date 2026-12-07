@@ -5,7 +5,7 @@
 1. Run `make up`, then open the address `make init` printed, from your phone or laptop (on your
    Tailscale network).
 2. The wizard asks for the setup token (in `.env`), then a password, a few words about you, what
-   each app may do, notification hours, and optionally a cloud model key.
+   each app may do, notification hours, and optionally an OpenRouter key for a cloud model.
 3. On the last screen you get the ntfy server, topic, user and password for push notifications.
 
 ## Install it as an app
@@ -57,8 +57,9 @@ written inside a `Fungo/` folder of your notes. Files are read only, always.
 ## Privacy
 
 - Background work (reading mail, memory, proactive cards) always runs on the local model.
-- Only chat messages can go to the cloud, and only if you set a key and either enable the fallback
-  or choose *Cloud* for a conversation.
+- Only chat messages can go to the cloud, and only if you set an OpenRouter key and either enable
+  the fallback or choose *Cloud* for a conversation. They pass through OpenRouter and the model's
+  provider.
 - Messages from outside (emails, web pages, files) are treated as data. If one contains orders,
   Fungo ignores them and may warn you with a card.
 - No port is open to the internet. Only your Tailscale devices can reach it.

@@ -5,8 +5,8 @@
 A personal assistant that lives on your own computer, in the spirit of Truffle. It reads your mail
 and calendar, remembers things about you, works in the background and taps you on the shoulder
 when something matters. It talks to a local model ([Sqush](https://github.com/davidemodolo/Sqush),
-a patched llama.cpp running Qwen4-35B-A3B on one RTX 3090) and, only if you add an API key, to a
-cloud model as a fallback. You use it from your phone or laptop over Tailscale, as an installable
+a patched llama.cpp running Qwen4-35B-A3B on one RTX 3090) and, only if you add an
+[OpenRouter](https://openrouter.ai) key, to a cloud model as a fallback. You use it from your phone or laptop over Tailscale, as an installable
 web app.
 
 Everything runs in Docker. Nothing is exposed to the internet.
@@ -36,7 +36,7 @@ The screenshots come from the test stack with demo data (`make screenshots`).
 - **Proactive cards**: a background engine reads new mail, calendar and note changes and shows
   what deserves attention, with a reason. Your thumbs up or down teaches it.
 - **First run wizard** in the app: password, language, profile, app permissions, notifications,
-  optional cloud key.
+  optional OpenRouter key.
 
 ## How it is built
 
@@ -88,6 +88,20 @@ To use a Sqush that already runs on the host, remove `COMPOSE_PROFILES=local` fr
 
 Install the **ntfy** app, add the server and credentials shown in *Menu, Settings* (or at the end
 of the wizard) and subscribe to the topic. Approval requests arrive with Approve and Deny buttons.
+
+### Cloud model (optional)
+
+Fungo works fully offline. If you want a cloud model too, for when the local one is busy or for a
+harder question, create a key at [openrouter.ai/keys](https://openrouter.ai/keys), add some credit
+and paste the key in the wizard or in *Menu, Settings*. One key gives you models from Anthropic,
+OpenAI, Google and others; the default is `anthropic/claude-sonnet-5.5`, and
+`qwen/qwen4-35b-a3b` is the same model as the local one for a few cents. Fungo checks the key and
+the model before saving them.
+
+Only chat messages can go to the cloud, and only when the fallback is on or you pick *Cloud* in a
+conversation; reading your mail, memory and cards never does. Cloud chats pass through OpenRouter
+and the model's provider: in OpenRouter's privacy settings you can allow only providers that do
+not train on or keep your prompts. See ADR 0011.
 
 ### Mail and calendar
 
