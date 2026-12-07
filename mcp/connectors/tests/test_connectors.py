@@ -48,3 +48,11 @@ def test_fetch_html_to_text_drops_scripts_and_hidden_head():
     html = "<html><head><title>t</title></head><body><p>Hello</p><script>evil()</script></body></html>"
     out = fetch_mod.html_to_text(html)
     assert "Hello" in out and "evil" not in out
+
+
+def test_http_client_does_not_log_urls():
+    import logging
+
+    from fungo_mcp import common  # noqa: F401
+
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)

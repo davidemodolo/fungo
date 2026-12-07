@@ -29,6 +29,9 @@ from .settings import PROVIDERS, Settings
 from .vault import Vault
 
 log = logging.getLogger("fungo")
+# httpx logs every URL at INFO. URLs can hold secrets (the Telegram bot token), so keep it quiet.
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 class Deps:
