@@ -98,14 +98,12 @@ export function segmented(label, options, value, onChange) {
 // Bottom sheet on phones, centered panel on wide screens. Uses <dialog> for focus handling and Esc.
 export function sheet(title, build) {
   const body = h("div", { class: "sheet-body" });
-  let closed = false;
-  const close = () => {
-    if (closed) return; closed = true;
-    dlg.classList.add("closing"); setTimeout(() => { dlg.close(); dlg.remove(); }, 180);
-  };
+  const close = () => dlg.close();   // the page is usable at once; the fade out is CSS (.sheet)
   const dlg = h("dialog", { class: "sheet", "aria-label": title },
     h("div", { class: "sheet-head" }, h("h2", {}, title), roundBtn("x", "Close", close)), body);
-  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  // However it closes (button, Esc, backdrop): out of reach and of the accessibility tree at once,
+  // removed once the fade is over.
+  dlg.addEventListener("close", () => { dlg.inert = true; setTimeout(() => dlg.remove(), 400); }, { once: true });
   dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
   document.body.append(dlg);
   dlg.showModal();
@@ -158,7 +156,6 @@ export function richText(text, { tags = true } = {}) {
   }
   return frag;
 }
-export const plainText = (text) => String(text).replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\s*\[(mail|calendar|notes|files|web)\]/g, "").trim();
 
 // Round initials, coloured from the name so the same person always looks the same.
 export function avatars(names) {
@@ -182,3 +179,18 @@ export const field = (label, input, hint) => {
 export const toggle = (label, checked, onChange) =>
   h("label", { class: "switch" }, h("span", {}, label),
     h("input", { type: "checkbox", role: "switch", checked, onChange: (e) => onChange(e.target.checked) }));
+
+// For screens that reload while open (server events, back to the app): fetch() gets the data,
+// render(data) draws it, but only when it differs from what is on screen, so a reload that brings
+// nothing new keeps what the user opened or scrolled. Overlapping reloads: the last one wins.
+export function changes(fetch, render) {
+  let shown = "", seq = 0;
+  return async (force = false) => {
+    const my = ++seq;
+    const data = await fetch();
+    const key = JSON.stringify(data);
+    if (my !== seq || (key === shown && !force)) return;
+    shown = key;
+    render(data);
+  };
+}

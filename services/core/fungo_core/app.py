@@ -21,6 +21,7 @@ from .agent import Agent
 from .collectors import Collectors
 from .config import cfg
 from .db import DB
+from .events import AnnounceChanges, Bus
 from .gk import Gatekeeper
 from .llm import Router
 from .memory import Memory
@@ -47,7 +48,8 @@ class Deps:
         self.agent = Agent(self.db, self.settings, self.router, self.memory, self.gk)
         self.collectors = Collectors(self.db, self.gk)
         self.proactive = Proactive(self.db, self.settings, self.router, self.memory)
-        self.jobs = Jobs(self.db, self.settings)
+        self.bus = Bus()
+        self.jobs = Jobs(self.db, self.settings, on_done=lambda name: self.bus.publish(f"job:{name}"))
         self.jobs.register("collect", self._collect)
         self.jobs.register("process", self.proactive.process)
         self.jobs.register("digest", self.proactive.digest)
@@ -117,6 +119,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     app = FastAPI(title="Fungo core", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.deps = d
 
+    app.add_middleware(AnnounceChanges, bus=d.bus)
 
     def ip(request: Request) -> str:
         return request.client.host if request.client else "?"
@@ -264,6 +267,11 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
         return {"server": cfg.ntfy_public_url, "topic": cfg.ntfy_topic, "user": cfg.ntfy_user,
                 "password": cfg.ntfy_password}
 
+    @app.get("/api/events", dependencies=[Depends(require)])
+    async def events():
+        return StreamingResponse(d.bus.stream(), media_type="text/event-stream",
+                                 headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+
     # ---- chat ---------------------------------------------------------------------------
     @app.post("/api/chat", dependencies=[Depends(require)])
     async def chat(body: ChatBody):
@@ -273,6 +281,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
         async def gen():
             async for ev in d.agent.chat(body.message, body.conversation_id, body.images or None, body.force):
                 yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            d.bus.publish("chat")  # a new conversation, maybe a new memory, for the other screens
 
         return StreamingResponse(gen(), media_type="text/event-stream",
                                  headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
@@ -551,6 +560,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     # ---- internal hooks and notification actions -------------------------------------------------
     @app.post("/internal/gatekeeper-event", dependencies=[Depends(require_internal)])
     async def gatekeeper_event(ev: dict[str, Any]):
+        d.bus.publish("actions")
         if ev.get("kind") == "pending":
             await notify.notify_pending_action(ev["id"], ev["summary"])
         elif ev.get("kind") == "outcome":
@@ -579,7 +589,8 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("uvicorn.access").addFilter(_HideOAuthCode())
-    uvicorn.run(create_app(), host="0.0.0.0", port=8200, log_level="info")
+    # Open event streams never end on their own: do not wait for them on shutdown.
+    uvicorn.run(create_app(), host="0.0.0.0", port=8200, log_level="info", timeout_graceful_shutdown=3)
 
 
 class _HideOAuthCode(logging.Filter):
