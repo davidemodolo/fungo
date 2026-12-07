@@ -82,3 +82,14 @@ def test_cloud_settings_keep_only_known_keys(env):
     c = env.settings.all()["cloud"]
     assert set(c) == {"enabled", "model", "api_key", "fallback"} and c["model"] == "x/y"
     assert env.settings.cloud_base_url() == "https://openrouter.ai/api/v1"
+
+
+async def test_cloud_requests_cap_output_and_explain_missing_credit(env, llm, cloud):
+    enable_cloud(env, cloud, fallback=False)
+    await env.router.complete("chat", [{"role": "user", "content": "hi"}], force="cloud")
+    assert cloud.requests[-1]["max_tokens"] == 4096
+    await env.router.complete("chat", [{"role": "user", "content": "hi"}])
+    assert "max_tokens" not in llm.requests[-1]                 # the local model is not capped
+    cloud.fail, cloud.fail_status = True, 402
+    with pytest.raises(LLMUnavailable, match="not enough credit"):
+        await env.router.complete("chat", [{"role": "user", "content": "hi"}], force="cloud")

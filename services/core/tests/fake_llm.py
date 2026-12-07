@@ -29,6 +29,7 @@ class FakeLLM:
         self.requests: list[dict] = []
         self.busy = 0
         self.fail = False
+        self.fail_status = 503
         self.port = _free_port()
         self.app = self._build()
         self.server = uvicorn.Server(uvicorn.Config(self.app, host="127.0.0.1", port=self.port,
@@ -87,7 +88,7 @@ class FakeLLM:
             body = await req.json()
             self.requests.append(body)
             if self.fail:
-                return JSONResponse({"error": "down"}, status_code=503)
+                return JSONResponse({"error": "down"}, status_code=self.fail_status)
             out = self.script(body)
             content, calls = out.get("content", ""), out.get("tool_calls") or []
             if not body.get("stream"):

@@ -27,6 +27,24 @@ class LLMUnavailable(Exception):
     pass
 
 
+CLOUD_MAX_TOKENS = 4096
+_CLOUD_STATUS = {
+    401: "OpenRouter refused the API key. Paste it again in Settings.",
+    402: "OpenRouter says there is not enough credit for this request. Add credit at "
+         "openrouter.ai/settings/credits or raise the key's limit at openrouter.ai/keys.",
+    429: "OpenRouter is rate limiting this key. Try again in a minute.",
+}
+
+
+def _explain(target: str, e: Exception) -> Exception:
+    """Turn cloud HTTP errors into a sentence the user can act on."""
+    if target == "cloud" and isinstance(e, httpx.HTTPStatusError):
+        text = _CLOUD_STATUS.get(e.response.status_code)
+        if text:
+            return LLMUnavailable(text)
+    return e
+
+
 class Router:
     def __init__(self, db: DB, settings: Settings, local_timeout: float = 600.0):
         self.db, self.settings, self.local_timeout = db, settings, local_timeout
@@ -58,6 +76,15 @@ class Router:
         fb = self.settings.all()["cloud"]["fallback"]
         return ["local", "cloud"] if fb and self.cloud_available() else ["local"]
 
+    @staticmethod
+    def _body(target: str, model: str, messages: list[dict], params: dict) -> dict:
+        body = {"model": model, "messages": messages, **params}
+        if target == "cloud":
+            # Without a limit OpenRouter reserves the model's whole output window against the credit
+            # and answers 402 on a small balance.
+            body.setdefault("max_tokens", CLOUD_MAX_TOKENS)
+        return body
+
     def _log(self, logical, target, ok, started, purpose=""):
         self.db.x("INSERT INTO llm_log(ts,logical,target,ok,ms,purpose) VALUES(?,?,?,?,?,?)",
                   (time.time(), logical, target, int(ok), int((time.time() - started) * 1000), purpose))
@@ -77,13 +104,13 @@ class Router:
             try:
                 async with httpx.AsyncClient(timeout=self.local_timeout if target == "local" else 120) as c:
                     r = await c.post(f"{base}/chat/completions", headers=headers,
-                                     json={"model": model, "messages": messages, **params})
+                                     json=self._body(target, model, messages, params))
                     r.raise_for_status()
                 self._log(logical, target, True, started, purpose)
                 return r.json(), target
             except Exception as e:  # noqa: BLE001
                 self._log(logical, target, False, started, purpose)
-                last = e
+                last = _explain(target, e)
         raise LLMUnavailable(str(last) if last else "no target")
 
     async def stream(self, logical: str, messages: list[dict], *, purpose: str = "",
@@ -101,8 +128,8 @@ class Router:
             try:
                 async with httpx.AsyncClient(timeout=httpx.Timeout(self.local_timeout, connect=10)) as c:
                     async with c.stream("POST", f"{base}/chat/completions", headers=headers,
-                                        json={"model": model, "messages": messages, "stream": True,
-                                              **params}) as r:
+                                        json=self._body(target, model, messages,
+                                                        {"stream": True, **params})) as r:
                         r.raise_for_status()
                         async for line in r.aiter_lines():
                             if not line.startswith("data:"):
@@ -117,7 +144,7 @@ class Router:
                 return
             except Exception as e:  # noqa: BLE001
                 self._log(logical, target, False, started, purpose)
-                last = e
+                last = _explain(target, e)
                 if produced:
                     raise LLMUnavailable(f"stream interrupted: {e}") from e
         raise LLMUnavailable(str(last) if last else "no target")
