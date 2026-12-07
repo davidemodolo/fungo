@@ -169,13 +169,6 @@ services:
     command: ["python", "-m", "fungo_mcp.mail"]
     environment:
       SECRETS_KEY: ${SECRETS_KEY:-}
-      # Older setups: the account can still come from .env instead of the app.
-      IMAP_HOST: ${IMAP_HOST:-}
-      IMAP_PORT: ${IMAP_PORT:-993}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-465}
-      MAIL_USER: ${MAIL_USER:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     volumes:
       - ${STATE_DIR:-./data}/secrets/mail:/run/fungo:ro      # only its own credentials (ADR 0010)
     mem_limit: 256m
@@ -186,7 +179,6 @@ services:
     command: ["python", "-m", "fungo_mcp.calendars"]
     environment:
       SECRETS_KEY: ${SECRETS_KEY:-}
-      ICS_URL: ${ICS_URL:-}
       TZ: ${TZ:-Europe/Rome}
     volumes:
       - ${STATE_DIR:-./data}/secrets/calendar:/run/fungo:ro

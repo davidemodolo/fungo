@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 import httpx
 
+from .accounts import save_tested
 from .config import cfg
 from .gk import Gatekeeper
 from .vault import Vault
@@ -85,15 +86,8 @@ class SpotifyLogin:
         acct = {"client_id": client_id, "access_token": t["access_token"], "refresh_token": t["refresh_token"],
                 "expires_at": int(time.time()) + int(t.get("expires_in", 3600)), "scope": t.get("scope", ""),
                 "user": profile.get("display_name") or profile.get("id", "")}
-        previous = vault.raw("spotify")
-        vault.put("spotify", acct)
-        try:
-            res = await gk.call("background", "spotify__check_connection", {})
-        except Exception as e:  # noqa: BLE001
-            res = {"status": "error", "result": str(e)}
-        if res.get("status") != "ok":
-            vault.restore("spotify", previous)
-            raise SpotifyError("The connection test failed: " + str(res.get("result") or res.get("message"))[:200])
+        if err := await save_tested(vault, gk, "spotify", acct):
+            raise SpotifyError("The connection test failed: " + err[:200])
         return public(acct)
 
 

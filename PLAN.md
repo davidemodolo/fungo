@@ -306,7 +306,6 @@ connectors:
       get_message: read
       send_message: write
       move_message: write
-    default_unknown: write  # new or unlisted tools count as write
   calendar:
     url: http://mcp-calendar:8000/mcp
     mode: review

@@ -6,7 +6,6 @@ connectors:
     url: http://mcp-mail:8000/mcp
     account: personal
     mode: review
-    default_unknown: write
     tools:
       search_messages: read
       get_message: read
@@ -16,7 +15,6 @@ connectors:
   calendar:
     url: http://mcp-calendar:8000/mcp
     mode: review
-    default_unknown: write
     tools:
       list_events: read
       check_connection: read
@@ -24,7 +22,6 @@ connectors:
   notes:
     url: http://mcp-notes:8000/mcp
     mode: review
-    default_unknown: write
     tools:
       list_notes: read
       read_note: read
@@ -33,7 +30,6 @@ connectors:
   files:
     url: http://mcp-files:8000/mcp
     mode: read_only
-    default_unknown: write
     tools:
       list_files: read
       read_file: read
@@ -41,20 +37,17 @@ connectors:
   search:
     url: http://mcp-search:8000/mcp
     mode: read_write             # only reads data from the public web
-    default_unknown: write
     tools:
       web_search: read
   fetch:
     url: http://mcp-fetch:8000/mcp
     mode: read_write
-    default_unknown: write
     tools:
       fetch: read
   spotify:
     url: http://mcp-spotify:8000/mcp
     mode: read_write             # playback only: pausing a song should not wait for an approval
     write_per_hour: 120          # its own budget, so skipping songs never blocks mail or calendar
-    default_unknown: write
     tools:
       now_playing: read
       list_devices: read

@@ -1,8 +1,7 @@
 """Calendar connector: CalDAV (read and write: iCloud, Fastmail, Nextcloud, Radicale...) or a
 private iCal (ICS) address (read only: the only option for Google without OAuth).
 
-The account is connected in the app (encrypted file, see common.py); ICS_URL in the environment
-still works for older setups."""
+The account is connected in the app (encrypted file, see common.py)."""
 
 from __future__ import annotations
 
@@ -24,8 +23,6 @@ TZ = ZoneInfo(os.environ.get("TZ", "Europe/Rome"))
 
 def _acct() -> dict:
     a = credentials("calendar")
-    if not a and os.environ.get("ICS_URL"):
-        a = {"kind": "ics", "ics_url": os.environ["ICS_URL"]}
     if not a:
         raise NotConnected("The calendar is not connected yet. Connect it in Menu, Apps.")
     return a

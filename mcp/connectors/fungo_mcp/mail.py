@@ -1,13 +1,12 @@
 """Generic IMAP/SMTP mail connector (Gmail, iCloud, Fastmail... with an app password).
 
-Credentials come from the account connected in the app (encrypted file, see common.py) or, for
-older setups, from the environment. They are never logged."""
+Credentials come from the account connected in the app (encrypted file, see common.py). They are
+never logged."""
 
 from __future__ import annotations
 
 import email
 import imaplib
-import os
 import smtplib
 from email.header import decode_header, make_header
 from email.message import EmailMessage
@@ -19,11 +18,6 @@ mcp = make_server("mail")
 
 def _acct() -> dict:
     c = credentials("mail")
-    if not c and os.environ.get("IMAP_HOST"):
-        c = {"imap_host": os.environ["IMAP_HOST"], "imap_port": int(os.environ.get("IMAP_PORT", "993")),
-             "smtp_host": os.environ.get("SMTP_HOST", ""), "smtp_port": int(os.environ.get("SMTP_PORT", "465")),
-             "smtp_security": "ssl", "user": os.environ.get("MAIL_USER", ""),
-             "password": os.environ.get("MAIL_PASSWORD", "")}
     if not c:
         raise NotConnected("Mail is not connected yet. Connect it in Menu, Apps.")
     return c

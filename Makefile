@@ -7,8 +7,15 @@ COMPOSE := docker compose
 DEV := docker compose --env-file .env --env-file dev.env
 PC := docker compose --env-file .env --env-file pc.env
 EVAL := docker compose --env-file .env --env-file dev.env --env-file eval.env
+# Folders under data/ the services mount. The dev stacks keep their state in data/dev/ and share
+# the downloaded models with the real one. scripts/init-env.sh creates the same list.
+STATE_DIRS := core gatekeeper ntfy caddy notes files secrets/mail secrets/calendar secrets/spotify
+MODEL_DIRS := data/models-embed data/models-whisper
+MKDIR_REAL := mkdir -p $(MODEL_DIRS) $(addprefix data/,$(STATE_DIRS))
+MKDIR_DEV := mkdir -p $(MODEL_DIRS) $(addprefix data/dev/,$(STATE_DIRS))
+WIPE_DEV := rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets
 
-.PHONY: pc-up pc-down lint dev-reset ui-test e2e dev-up dev-down dev-logs help init sqush-src build up down logs ps test eval smoke backup clean screenshots
+.PHONY: pc-up pc-down lint dev-reset ui-test e2e dev-up dev-down dev-logs help init sqush-src build up down logs ps test eval smoke backup screenshots
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/'
@@ -24,11 +31,11 @@ build: sqush-src ## build all images
 	$(COMPOSE) build
 
 up: sqush-src ## start the stack
-	@mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar,secrets/spotify}
+	@$(MKDIR_REAL)
 	$(COMPOSE) up -d --build
 
 dev-up: sqush-src ## start in local test mode (HTTP on 127.0.0.1:8088, fake mail and calendar)
-	@mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar,secrets/spotify}
+	@$(MKDIR_DEV)
 	$(DEV) up -d --build
 
 dev-down: ## stop the local test stack
@@ -36,7 +43,7 @@ dev-down: ## stop the local test stack
 
 pc-up: sqush-src ## use Fungo on this computer only (HTTP on 127.0.0.1:8088), real model and real accounts
 	$(DEV) --profile "*" down --remove-orphans
-	@mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar,secrets/spotify}
+	@$(MKDIR_REAL)
 	$(PC) up -d --build
 
 pc-down: ## stop the stack started by pc-up
@@ -62,7 +69,7 @@ lint: ## ruff on all Python code
 
 dev-reset: sqush-src ## wipe the dev data and start a fresh dev stack (the wizard shows again)
 	$(DEV) --profile "*" down -v --remove-orphans  # every profile: a real sqush left running would share the alias with fake-llm
-	@rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets && mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar,secrets/spotify}
+	@$(WIPE_DEV) && $(MKDIR_DEV)
 	$(DEV) up -d --build --wait
 
 ui-test: dev-reset ## drive the PWA (wizard, chat, approvals...) in a real browser against the dev stack
@@ -73,7 +80,7 @@ screenshots: dev-reset ## take the README screenshots (docs/screenshots) from a 
 
 eval: ## quality evaluation E1 to E5 and the injection corpus on the REAL model (needs the GPU free)
 	$(EVAL) --profile "*" down -v --remove-orphans
-	@rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets && mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar,secrets/spotify}
+	@$(WIPE_DEV) && $(MKDIR_DEV)
 	$(EVAL) up -d --build --wait --wait-timeout 900
 	uv run --quiet --project services/core --with pillow python eval/run_eval.py
 

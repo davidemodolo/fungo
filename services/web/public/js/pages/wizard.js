@@ -1,11 +1,9 @@
 // First run wizard: shown only while setup is not done. One question per screen, on the same fog as the app.
 import { api } from "../api.js";
-import { h, field, orb, segmented, tile, toggle, PRETTY } from "../ui.js";
-import { accountsPanel } from "../accounts.js";
+import { h, field, orb, segmented, toggle, PRETTY } from "../ui.js";
+import { accountsPanel, connectorRow, MODES, MODE_HELP } from "../accounts.js";
 import { cloudFields, checkCloud } from "../cloud.js";
 
-const MODES = [["read_only", "Read only"], ["review", "Ask first"], ["read_write", "Free"]];
-const MODE_HELP = "Read only: Fungo can look but never change anything. Ask first: changes wait for your approval. Free: changes run right away, and are still logged.";
 const NAMES = ["Welcome", "Password", "About you", "Accounts", "Apps", "Notifications", "Cloud", "Ready"];
 const ORBS = ["idle", "idle", "dream", "idle", "idle", "idle", "idle", "warm"];
 
@@ -65,11 +63,7 @@ export async function wizard(setup, onDone) {
       h("p", { class: "lede" }, MODE_HELP),
       checks?.connectors?.length ? h("div", { class: "panel" }, checks.connectors.map((c) => {
         data.connector_modes[c.name] ??= c.mode;
-        const name = PRETTY[c.name] || c.name;
-        return h("div", { class: "app-row" },
-          h("div", { class: "app-id" }, tile(c.name), h("div", { class: "grow" }, h("b", {}, name),
-            h("small", {}, h("span", { class: `status ${c.reachable ? "on" : "off"}` }), c.reachable ? "Connected" : "Not set up yet"))),
-          segmented(`${name} permission`, MODES, data.connector_modes[c.name], (v) => { data.connector_modes[c.name] = v; }));
+        return connectorRow(c, data.connector_modes[c.name], (v) => { data.connector_modes[c.name] = v; });
       })) : h("p", { class: "hint" }, "No apps found. Fungo works without them."),
       nav()],
     () => [
