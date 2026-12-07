@@ -17,7 +17,7 @@ export async function wizard(setup, onDone) {
   let checks = null, step = 0, error = "", busy = false;
   const box = h("div", { class: "wizard" });
 
-  try { checks = await api("/api/setup/checks"); } catch (e) { error = e.message; }
+  try { checks = await api("api/setup/checks"); } catch (e) { error = e.message; }
 
   const input = (key, obj = data, props = {}) => h("input", { value: obj[key] ?? "", ...props,
     onInput: (e) => { obj[key] = e.target.type === "number" ? Number(e.target.value) : e.target.value; } });
@@ -114,11 +114,11 @@ export async function wizard(setup, onDone) {
     document.body.classList.add("thinking");
     const cloud = data.cloud.api_key ? { ...data.cloud } : {};
     try {
-      await api("/api/setup/complete", { method: "POST", body: {
+      await api("api/setup/complete", { method: "POST", body: {
         setup_token: data.setup_token, password: data.password, language: data.language,
         profile_text: data.profile_text, instructions_text: data.instructions_text,
         cloud, proactive: data.proactive, connector_modes: data.connector_modes } });
-      const ntfy = await api("/api/ntfy-info").catch(() => null);
+      const ntfy = await api("api/ntfy-info").catch(() => null);
       busy = false; finish(ntfy);
     } catch (x) { busy = false; error = x.message; document.body.classList.remove("thinking"); draw(); }
   }

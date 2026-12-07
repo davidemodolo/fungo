@@ -14,7 +14,7 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
 
   async function draw() {
     let st;
-    try { st = await call("/api/accounts"); } catch (e) { box.replaceChildren(h("p", { class: "err" }, e.message)); return; }
+    try { st = await call("api/accounts"); } catch (e) { box.replaceChildren(h("p", { class: "err" }, e.message)); return; }
     const row = (name, label, info, open) => {
       const a = st[name];
       const detail = st.demo ? "Demo data of the test stack"
@@ -27,7 +27,7 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
             h("small", {}, h("span", { class: `status ${st.demo || a.connected ? "on" : "off"}` }), detail))),
         st.demo ? null : h("div", { class: "row-actions" },
           signedIn && a.connected ? h("button", { class: "link", type: "button", onClick: async () => {
-            await api(`/api/accounts/${name}`, { method: "DELETE" }); toast(`${label} disconnected`); draw(); } }, "Disconnect") : null,
+            await api(`api/accounts/${name}`, { method: "DELETE" }); toast(`${label} disconnected`); draw(); } }, "Disconnect") : null,
           h("button", { class: `btn ${a.connected ? "soft" : "primary"} small`, type: "button",
             "aria-label": `${a.connected ? "Change" : "Connect"} ${label.toLowerCase()}`, onClick: () => open(st) },
             a.connected ? "Change" : "Connect")));
@@ -82,9 +82,9 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
           caldav() ? toggle("Connect the calendar of this account too", v.same_calendar, (x) => { v.same_calendar = x; }) : null];
       },
       submit: async () => {
-        await call("/api/accounts/mail", { method: "PUT", body: v });
+        await call("api/accounts/mail", { method: "PUT", body: v });
         if (!(v.same_calendar && caldav())) return "Email connected";
-        try { await call("/api/accounts/calendar", { method: "PUT", body: { provider: v.provider, user: v.address, password: v.password } }); }
+        try { await call("api/accounts/calendar", { method: "PUT", body: { provider: v.provider, user: v.address, password: v.password } }); }
         catch (x) { return `Email connected. Calendar: ${x.message}`; }
         return "Email and calendar connected";
       },
@@ -109,7 +109,7 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
             passwordLink(p)])];
       },
       submit: async () => {
-        await call("/api/accounts/calendar", { method: "PUT", body: { ...v, kind: v.kind || st.presets[v.provider].calendar } });
+        await call("api/accounts/calendar", { method: "PUT", body: { ...v, kind: v.kind || st.presets[v.provider].calendar } });
         return "Calendar connected";
       },
     });
@@ -133,7 +133,7 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
         field("Client ID", inp("client_id", { autocomplete: "off", spellcheck: "false", placeholder: "32 letters and digits" }),
           "Not a secret. You will not need the Client secret.")],
       submit: async () => {
-        location.href = (await call("/api/accounts/spotify/start", { method: "POST", body: v })).url;
+        location.href = (await call("api/accounts/spotify/start", { method: "POST", body: v })).url;
       },
     });
   }

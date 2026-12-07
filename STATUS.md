@@ -1,6 +1,6 @@
 # Status
 
-Last update: 2026-12-07. The whole plan was built in one pass instead of phase by phase, at the
+Last update: 2026-12-07 (release 0.0.1). The whole plan was built in one pass instead of phase by phase, at the
 user's request. Deviations are in `docs/decisions/`.
 
 ## What works and how it was checked
@@ -22,6 +22,8 @@ user's request. Deviations are in `docs/decisions/`.
 | Telegram bridge | written, not run | needs a bot token |
 | Speech to text | written, not measured | no Italian voice notes to compare yet (ADR 0007) |
 | HTTPS over Tailscale | configured, not run | needs HTTPS certificates enabled in the tailnet (ADR 0004) |
+| Live updates | done (ADR 0013) | server sent events; unit tests for the bus, the middleware and the jobs; `make ui-test` checks that an approval asked on another device shows up on Home by itself |
+| Docs site and live demo | done (ADR 0014) | `make docs` builds MkDocs and the demo; `make docs-test` drives the demo under a sub-path like GitHub Pages; published by `.github/workflows/pages.yml` |
 
 ## Evaluation on the real model (`make eval`, 3 runs each, shared GPU, 60 tokens/s)
 

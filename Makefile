@@ -7,6 +7,8 @@ COMPOSE := docker compose
 DEV := docker compose --env-file .env --env-file dev.env
 PC := docker compose --env-file .env --env-file pc.env
 EVAL := docker compose --env-file .env --env-file dev.env --env-file eval.env
+MKDOCS_IMAGE := squidfunk/mkdocs-material:9.8.2@sha256:fd13d78a4b1da637405c0336c9f0a4e0594b59271df106bd9cd64cae56cd1f38
+DOCS := docker run --rm -u $(shell id -u):$(shell id -g) -v $(CURDIR):/docs -w /docs --entrypoint sh $(MKDOCS_IMAGE)
 # Folders under data/ the services mount. The dev stacks keep their state in data/dev/ and share
 # the downloaded models with the real one. scripts/init-env.sh creates the same list.
 STATE_DIRS := core gatekeeper ntfy caddy notes files secrets/mail secrets/calendar secrets/spotify
@@ -15,7 +17,7 @@ MKDIR_REAL := mkdir -p $(MODEL_DIRS) $(addprefix data/,$(STATE_DIRS))
 MKDIR_DEV := mkdir -p $(MODEL_DIRS) $(addprefix data/dev/,$(STATE_DIRS))
 WIPE_DEV := rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets
 
-.PHONY: pc-up pc-down lint dev-reset ui-test e2e dev-up dev-down dev-logs help init sqush-src build up down logs ps test eval smoke backup screenshots
+.PHONY: pc-up pc-down lint dev-reset ui-test e2e dev-up dev-down dev-logs help init sqush-src build up down logs ps test eval smoke backup screenshots docs docs-serve docs-test
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/'
@@ -89,6 +91,15 @@ e2e: dev-reset ## full end to end test in dev mode (fake model): fresh dev stack
 
 smoke: ## health checks and one chat completion (DEV=1 for the local test stack)
 	@./scripts/smoke.sh
+
+docs: ## build the documentation site with the live demo into site/ (what GitHub Pages publishes)
+	$(DOCS) scripts/build-docs.sh
+
+docs-serve: docs ## build the docs, then serve them on http://127.0.0.1:8000 (demo at /demo/)
+	docker run --rm -p 127.0.0.1:8000:8000 -v $(CURDIR)/site:/site:ro --entrypoint python3 $(MKDOCS_IMAGE) -m http.server -d /site 8000
+
+docs-test: docs ## build the docs, then drive the live demo in a real browser
+	uv run --quiet --project services/core --with playwright python eval/demo_test.py
 
 backup: ## run a backup of data/ now
 	@./scripts/backup.sh

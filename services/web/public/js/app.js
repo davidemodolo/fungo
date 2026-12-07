@@ -28,14 +28,14 @@ function openMenu() {
       h("a", { href: `#/${id}`, onClick: close }, h("span", { class: "tile t-soft" }, icon(ico, 17)),
         h("span", { class: "grow" }, h("b", {}, label), h("small", {}, hint)),
         id === "actions" && pendingCount ? h("span", { class: "count" }, pendingCount) : null, icon("chevron", 16)))),
-    h("button", { class: "btn ghost wide", onClick: async () => { close(); await api("/api/logout", { method: "POST" }); done(); } },
+    h("button", { class: "btn ghost wide", onClick: async () => { close(); await api("api/logout", { method: "POST" }); done(); } },
       icon("out", 17), "Sign out"));
   });
 }
 
 async function refreshBadges() {
   try {
-    const acts = await api("/api/actions?status=pending");
+    const acts = await api("api/actions?status=pending");
     pendingCount = acts.filter((a) => a.status === "pending").length;
     dock.setBadge(pendingCount);
     if (navigator.setAppBadge) navigator.setAppBadge(pendingCount).catch(() => {});
@@ -49,7 +49,7 @@ async function route() {
   const my = ++seq;
   let name = (location.hash.replace(/^#\//, "") || "home").split("?")[0];
   if (!state) {
-    const [s, me] = await Promise.all([api("/api/setup/status"), api("/api/me")]);
+    const [s, me] = await Promise.all([api("api/setup/status"), api("api/me")]);
     state = { setup_done: s.setup_done, signed_in: me.signed_in, setup: s };
   }
   setHandler(null);
@@ -90,7 +90,7 @@ function changed() {
 function live(on) {
   if (!on) { events?.close(); events = null; return; }
   if (events) return;
-  events = new EventSource("/api/events");
+  events = new EventSource("api/events");
   events.onmessage = changed;
   let reconnected = false;
   events.onopen = () => { if (reconnected) changed(); };   // catch up on what happened while away
@@ -106,4 +106,4 @@ window.addEventListener("fungo:auth", () => { if (state) { state.signed_in = fal
 window.addEventListener("fungo:changed", refreshBadges);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) changed(); });
 route();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

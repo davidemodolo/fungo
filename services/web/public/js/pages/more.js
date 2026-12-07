@@ -19,9 +19,9 @@ export async function apps(main) {
   main.append(crumbs("Apps"),
     h("h2", { class: "group" }, "Accounts"), accounts,
     h("h2", { class: "group" }, "Permissions"), h("p", { class: "lede" }, MODE_HELP), perms);
-  const load = changes(async () => api("/api/connectors"), (list) => perms.replaceChildren(...list.map((c) => {
+  const load = changes(async () => api("api/connectors"), (list) => perms.replaceChildren(...list.map((c) => {
     const reads = c.tools.filter((t) => t.class === "read").length, writes = c.tools.length - reads;
-    return connectorRow(c, c.mode, async (v) => { await api(`/api/connectors/${c.name}/mode`, { method: "PUT", body: { mode: v } }); toast("Saved"); },
+    return connectorRow(c, c.mode, async (v) => { await api(`api/connectors/${c.name}/mode`, { method: "PUT", body: { mode: v } }); toast("Saved"); },
       `${c.account ? ` · ${c.account}` : ""} · ${reads} read, ${writes} write`);
   })));
   await load();
@@ -35,12 +35,12 @@ export async function activity(main) {
   // The job finishing is announced by the server, so the lists below update on their own.
   const run = (job, label) => h("button", { class: "btn soft", onClick: async (e) => {
     const b = e.currentTarget; b.disabled = true; toast(`${label}…`);
-    try { await api(`/api/jobs/${job}/run`, { method: "POST" }); toast("Done"); } catch (x) { toast(x.message); }
+    try { await api(`api/jobs/${job}/run`, { method: "POST" }); toast("Done"); } catch (x) { toast(x.message); }
     b.disabled = false; } }, label);
   const lists = h("div", {});
   main.append(crumbs("Activity"),
     h("div", { class: "chips" }, run("collect", "Check mail and calendar"), run("process", "Look for news"), run("digest", "Send digest")), lists);
-  const load = changes(() => Promise.all([api("/api/audit"), api("/api/jobs"), api("/api/llm-log")]), ([audit, jobs, llm]) => lists.replaceChildren(
+  const load = changes(() => Promise.all([api("api/audit"), api("api/jobs"), api("api/llm-log")]), ([audit, jobs, llm]) => lists.replaceChildren(
     section("Actions on your apps", "Every read and change that went through the gatekeeper.",
       rows(audit.slice(0, 40), (r) => [h("div", { class: "grow" }, h("b", {}, `${PRETTY[r.connector] || r.connector}: ${r.tool.replace(/_/g, " ")}`),
         h("small", {}, `${ago(r.ts)} · ${r.class}`)), state(/pending|review/.test(r.decision) ? null : !/denied|blocked|error|failed/.test(r.decision), r.decision)], "Nothing yet.")),
@@ -55,7 +55,7 @@ export async function activity(main) {
 }
 
 export async function settings(main) {
-  const [s, health, ntfy, models] = await Promise.all([api("/api/settings"), api("/api/health"), api("/api/ntfy-info"), api("/api/cloud/models")]);
+  const [s, health, ntfy, models] = await Promise.all([api("api/settings"), api("api/health"), api("api/ntfy-info"), api("api/cloud/models")]);
   const draft = structuredClone(s);
   const bind = (obj, key, props = {}) => h("input", { value: obj[key] ?? "", ...props,
     onInput: (e) => { obj[key] = e.target.type === "number" ? Number(e.target.value) : e.target.value; } });
@@ -86,7 +86,7 @@ export async function settings(main) {
         const err = await checkCloud(c).catch((e) => e.message);
         if (err) return toast(err);
       }
-      await api("/api/settings", { method: "PUT", body: draft }); toast("Settings saved"); } }, "Save settings")),
+      await api("api/settings", { method: "PUT", body: draft }); toast("Settings saved"); } }, "Save settings")),
     section("System", null,
       h("ul", { class: "rows" }, Object.entries(health.services).map(([k, ok]) => h("li", { class: "row-item" },
         h("span", { class: "grow" }, k), h("span", { class: `state ${ok ? "s-executed" : "s-failed"}` }, ok ? "Running" : "Down")))),

@@ -41,7 +41,7 @@ export async function home(main, { dock }) {
 
   // Cards, approvals and whether music is playing; drawn again only when one of them changed.
   const load = changes(async () => {
-    const [cards, acts] = await Promise.all([api("/api/cards"), api("/api/actions?status=pending"), music.refresh()]);
+    const [cards, acts] = await Promise.all([api("api/cards"), api("api/actions?status=pending"), music.refresh()]);
     return { cards, pending: acts.filter((a) => a.status === "pending"), music: music.active };
   }, ({ cards, pending }) => {
     const fresh = cards.filter((c) => c.status === "new").length;
@@ -66,7 +66,7 @@ export async function home(main, { dock }) {
     const src = c.sources?.[0] || "fungo";
     const done = async (path, body, msg) => { await api(path, { method: "POST", body }); if (msg) toast(msg); load(); };
     const ask = async (p) => {
-      const r = await api(`/api/cards/${c.id}/ask`, { method: "POST" });
+      const r = await api(`api/cards/${c.id}/ask`, { method: "POST" });
       sessionStorage.setItem("fungo:conv", r.conversation_id);
       if (p) sessionStorage.setItem("fungo:prefill", p);
       location.hash = "#/chat";
@@ -79,11 +79,11 @@ export async function home(main, { dock }) {
       h("button", { class: "link", onClick: () => ask(null) }, "Ask about it"),
       h("span", { class: "grow" }),
       h("button", { class: "icon-btn", "aria-label": "Useful", title: "Useful", "aria-pressed": String(c.feedback === "useful"),
-        onClick: () => done(`/api/cards/${c.id}/feedback`, { feedback: "useful" }, "Thanks, noted") }, icon("thumb", 17)),
+        onClick: () => done(`api/cards/${c.id}/feedback`, { feedback: "useful" }, "Thanks, noted") }, icon("thumb", 17)),
       h("button", { class: "icon-btn flip", "aria-label": "Not useful", title: "Not useful", "aria-pressed": String(c.feedback === "not_useful"),
-        onClick: () => { const note = prompt("What was wrong? (optional)") ?? ""; done(`/api/cards/${c.id}/feedback`, { feedback: "not_useful", note }, "Noted, Fungo will learn from it"); } }, icon("thumb", 17)),
-      h("button", { class: "icon-btn", "aria-label": "Archive", title: "Archive", onClick: () => done(`/api/cards/${c.id}/dismiss`) }, icon("x", 17)));
-    if (c.status === "new") api(`/api/cards/${c.id}/seen`, { method: "POST" }).catch(() => {});
+        onClick: () => { const note = prompt("What was wrong? (optional)") ?? ""; done(`api/cards/${c.id}/feedback`, { feedback: "not_useful", note }, "Noted, Fungo will learn from it"); } }, icon("thumb", 17)),
+      h("button", { class: "icon-btn", "aria-label": "Archive", title: "Archive", onClick: () => done(`api/cards/${c.id}/dismiss`) }, icon("x", 17)));
+    if (c.status === "new") api(`api/cards/${c.id}/seen`, { method: "POST" }).catch(() => {});
 
     if (isNote(c)) {
       // One line at a glance; the details and the feedback buttons open on tap.

@@ -70,7 +70,7 @@ export function dock({ onLeft, onMenu }) {
         const fd = new FormData();
         fd.append("file", blob, "voice." + (blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "mp4" : "webm"));
         pill.classList.add("transcribing"); text.placeholder = "Transcribing";
-        try { const r = await api("/api/transcribe", { method: "POST", body: fd }); text.value = (text.value + " " + r.text).trim(); sync(); text.focus(); }
+        try { const r = await api("api/transcribe", { method: "POST", body: fd }); text.value = (text.value + " " + r.text).trim(); sync(); text.focus(); }
         catch (e) { toast(e.message); }
         pill.classList.remove("transcribing"); text.placeholder = "Ask Fungo";
       };

@@ -1,6 +1,6 @@
 [project]
 name = "fungo-mcp"
-version = "0.1.0"
+version = "0.0.1"
 description = "MCP connectors and test fixtures for Fungo"
 requires-python = ">=3.12"
 dependencies = ["mcp>=1.30,<2", "httpx>=0.28", "uvicorn>=0.34", "icalendar>=6", "recurring-ical-events>=3",

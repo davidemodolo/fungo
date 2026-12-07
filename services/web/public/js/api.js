@@ -6,7 +6,7 @@ export async function api(path, { method = "GET", body, raw, headers = {} } = {}
     headers: { ...(body && !(body instanceof FormData) ? { "content-type": "application/json" } : {}), ...headers },
     body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : undefined,
   });
-  if (res.status === 401 && path !== "/api/login") { window.dispatchEvent(new Event("fungo:auth")); throw new AuthError("signed out"); }
+  if (res.status === 401 && path !== "api/login") { window.dispatchEvent(new Event("fungo:auth")); throw new AuthError("signed out"); }
   if (raw) return res;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
@@ -15,7 +15,7 @@ export async function api(path, { method = "GET", body, raw, headers = {} } = {}
 
 // Streams the chat answer as server sent events and calls onEvent for each one.
 export async function chatStream(payload, onEvent) {
-  const res = await api("/api/chat", { method: "POST", body: payload, raw: true });
+  const res = await api("api/chat", { method: "POST", body: payload, raw: true });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || "Chat failed");
   const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
   for (;;) {

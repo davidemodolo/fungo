@@ -111,7 +111,7 @@ def for_home(data: dict[str, Any]) -> dict[str, Any]:
     if not item:
         return {"connected": True, "active": False}
     if ART.match(item.get("image", "")):
-        item["image"] = "/api/spotify/art?" + urlencode({"u": item["image"]})
+        item["image"] = "api/spotify/art?" + urlencode({"u": item["image"]})  # relative, like all app paths
     else:
         item.pop("image", None)
     dev = data.get("device") or {}

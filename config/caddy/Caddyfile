@@ -33,9 +33,10 @@
 		}
 	}
 
+	# The app routes with the URL hash (#/home), so there is no fallback to index.html: an unknown
+	# path is a 404.
 	handle {
 		root * /srv/web
-		try_files {path} /index.html
 		file_server
 	}
 }

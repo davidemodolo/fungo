@@ -17,7 +17,7 @@ export async function chat(main, { dock }) {
   let conv = sessionStorage.getItem("fungo:conv") || localStorage.getItem("fungo:lastconv") || null;
   sessionStorage.removeItem("fungo:conv");
   let force = null, sending = false, lastDay = "", lastTs = 0;
-  const settings = await api("/api/settings");
+  const settings = await api("api/settings");
   const cloudOn = settings.cloud.enabled && settings.cloud.api_key;
 
   const log = h("div", { class: "log", "aria-live": "polite" });
@@ -51,7 +51,7 @@ export async function chat(main, { dock }) {
     const slot = h("div", { class: "inline-approval" });
     el.append(slot);
     const draw = async () => {
-      try { slot.replaceChildren(approvalCard(await api(`/api/actions/${id}`), draw)); } catch { slot.remove(); }
+      try { slot.replaceChildren(approvalCard(await api(`api/actions/${id}`), draw)); } catch { slot.remove(); }
     };
     await draw();
   }
@@ -66,7 +66,7 @@ export async function chat(main, { dock }) {
   }
   async function open(id) {
     conv = id; localStorage.setItem("fungo:lastconv", id);
-    const c = await api(`/api/conversations/${id}`);
+    const c = await api(`api/conversations/${id}`);
     log.replaceChildren(); lastDay = ""; lastTs = 0;
     if (!c.messages.length) return empty();
     for (const m of c.messages) {
@@ -82,14 +82,14 @@ export async function chat(main, { dock }) {
 
   function showHistory() {
     sheet("Conversations", async (body, close) => {
-      const list = await api("/api/conversations");
+      const list = await api("api/conversations");
       if (!list.length) { body.append(h("p", { class: "empty" }, "No conversations yet.")); return; }
       body.append(h("ul", { class: "rows" }, list.map((c) => {
         const li = h("li", { class: "row-item" },
           h("button", { class: "row-main", onClick: () => { close(); open(c.id); } },
             h("b", {}, c.title || "Conversation"), h("small", {}, ago(c.updated_at))),
           h("button", { class: "icon-btn", "aria-label": `Delete conversation ${c.title}`, title: "Delete", onClick: async () => {
-            await api(`/api/conversations/${c.id}`, { method: "DELETE" }); li.remove();
+            await api(`api/conversations/${c.id}`, { method: "DELETE" }); li.remove();
             if (c.id === conv) newChat(); } }, icon("x", 16)));
         return li;
       })));
