@@ -90,6 +90,10 @@ def make_app(engine: Engine, tokens: dict[str, str], admin_token: str) -> Starle
     async def actions(request: Request):
         return JSONResponse(engine.store.list_actions(request.query_params.get("status")))
 
+    async def action(request: Request):
+        a = engine.store.get_action(request.path_params["id"])
+        return JSONResponse(a) if a else JSONResponse({"error": "not found"}, status_code=404)
+
     async def approve(request: Request):
         return JSONResponse(await engine.approve(request.path_params["id"]))
 
@@ -106,6 +110,7 @@ def make_app(engine: Engine, tokens: dict[str, str], admin_token: str) -> Starle
         Route("/connectors", connectors),
         Route("/connectors/{name}/mode", set_mode, methods=["PUT"]),
         Route("/actions", actions),
+        Route("/actions/{id}", action),
         Route("/actions/{id}/approve", approve, methods=["POST"]),
         Route("/actions/{id}/deny", deny, methods=["POST"]),
         Route("/audit", audit),
