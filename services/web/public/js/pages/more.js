@@ -1,6 +1,7 @@
 // Apps, Activity and Settings: quiet, list style screens reached from the menu.
 import { accountsPanel } from "../accounts.js";
 import { api } from "../api.js";
+import { cloudFields, checkCloud } from "../cloud.js";
 import { h, field, ago, toast, tile, segmented, toggle, PRETTY } from "../ui.js";
 
 const crumbs = (label) => h("div", { class: "crumbs" }, h("a", { href: "#/home" }, "Home"), h("span", {}, label));
@@ -52,7 +53,7 @@ export async function activity(main) {
 }
 
 export async function settings(main) {
-  const [s, health, ntfy] = await Promise.all([api("/api/settings"), api("/api/health"), api("/api/ntfy-info")]);
+  const [s, health, ntfy, models] = await Promise.all([api("/api/settings"), api("/api/health"), api("/api/ntfy-info"), api("/api/cloud/models")]);
   const draft = structuredClone(s);
   const bind = (obj, key, props = {}) => h("input", { value: obj[key] ?? "", ...props,
     onInput: (e) => { obj[key] = e.target.type === "number" ? Number(e.target.value) : e.target.value; } });
@@ -63,10 +64,7 @@ export async function settings(main) {
 
   main.append(crumbs("Settings"),
     section("Cloud model", "Optional. Only chat messages can go to the cloud, never background work.",
-      field("Provider", select(draft.cloud, "provider", [["", "None"], ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["openrouter", "OpenRouter"], ["custom", "Other (OpenAI compatible)"]])),
-      field("Model", bind(draft.cloud, "model", { placeholder: "for example claude-sonnet-5-5" })),
-      field("API key", bind(draft.cloud, "api_key", { type: "password", autocomplete: "off", placeholder: s.cloud.api_key ? "Saved (type to replace)" : "" })),
-      field("Base URL (Other only)", bind(draft.cloud, "base_url", { placeholder: "https://…/v1" })),
+      ...cloudFields(draft.cloud, models, { saved: !!s.cloud.api_key }),
       toggle("Cloud model enabled", draft.cloud.enabled, (v) => { draft.cloud.enabled = v; }),
       toggle("Fall back to the cloud when the local model fails", draft.cloud.fallback, (v) => { draft.cloud.fallback = v; })),
     section("Notifications", "Fungo stays quiet at night and keeps a daily limit.",
@@ -81,6 +79,11 @@ export async function settings(main) {
     section("Appearance", null,
       segmented("Theme", [["auto", "Match device"], ["light", "Light"], ["dark", "Dark"]], draft.ui.theme || "auto", (v) => { draft.ui.theme = v; apply(v); })),
     h("div", { class: "save" }, h("button", { class: "btn primary wide", onClick: async () => {
+      const c = draft.cloud, changed = c.api_key !== s.cloud.api_key || c.model !== s.cloud.model;
+      if (c.enabled && changed) {
+        const err = await checkCloud(c).catch((e) => e.message);
+        if (err) return toast(err);
+      }
       await api("/api/settings", { method: "PUT", body: draft }); toast("Settings saved"); } }, "Save settings")),
     section("System", null,
       h("ul", { class: "rows" }, Object.entries(health.services).map(([k, ok]) => h("li", { class: "row-item" },

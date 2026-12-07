@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { h, field, orb, segmented, tile, toggle, PRETTY } from "../ui.js";
 import { accountsPanel } from "../accounts.js";
+import { cloudFields, checkCloud } from "../cloud.js";
 
 const MODES = [["read_only", "Read only"], ["review", "Ask first"], ["read_write", "Free"]];
 const MODE_HELP = "Read only: Fungo can look but never change anything. Ask first: changes wait for your approval. Free: changes run right away, and are still logged.";
@@ -12,7 +13,7 @@ export async function wizard(setup, onDone) {
   const data = {
     setup_token: "", password: "", password2: "", language: setup.default_language || "it",
     profile_text: "", instructions_text: "", connector_modes: {},
-    cloud: { provider: "", model: "", api_key: "", base_url: "", fallback: false },
+    cloud: { model: setup.cloud_models?.[0]?.[0] || "", api_key: "", fallback: false },
     proactive: { quiet_hours: { start: "22:00", end: "07:30" }, digest_time: "08:00", max_notifications_per_day: 6 },
   };
   let checks = null, step = 0, error = "", busy = false;
@@ -84,13 +85,8 @@ export async function wizard(setup, onDone) {
       nav()],
     () => [
       h("h1", {}, "Cloud model (optional)"),
-      h("p", { class: "lede" }, "Fungo works fully on your own computer. With an API key, chat can use a cloud model when the local one is unavailable, or when you ask for it. Background work on your mail and memory never goes to the cloud."),
-      field("Provider", h("select", { onChange: (e) => { data.cloud.provider = e.target.value; } },
-        [["", "None"], ...setup.providers.map((p) => [p, p]), ["custom", "Other (OpenAI compatible)"]]
-          .map(([v, l]) => h("option", { value: v, selected: v === data.cloud.provider }, l)))),
-      field("Model name", input("model", data.cloud, { placeholder: "for example claude-sonnet-5-5" })),
-      field("API key", input("api_key", data.cloud, { type: "password", autocomplete: "off" })),
-      field("Base URL (only for Other)", input("base_url", data.cloud, { placeholder: "https://…/v1" })),
+      h("p", { class: "lede" }, "Fungo works fully on your own computer. With an API key, chat can use a cloud model when the local one is unavailable, or when you ask for it. Background work on your mail and memory never goes to the cloud. Leave the key empty to skip."),
+      ...cloudFields(data.cloud, setup.cloud_models || []),
       toggle("Use the cloud automatically when the local model fails", data.cloud.fallback, (v) => { data.cloud.fallback = v; }),
       nav()],
     () => [
@@ -100,7 +96,7 @@ export async function wizard(setup, onDone) {
         kv("Language", data.language === "it" ? "Italiano" : "English"),
         kv("Quiet hours", `${data.proactive.quiet_hours.start} to ${data.proactive.quiet_hours.end}`),
         kv("Digest", data.proactive.digest_time),
-        kv("Model", data.cloud.api_key ? `Local, cloud ${data.cloud.fallback ? "as fallback" : "on request"} (${data.cloud.provider || "custom"})` : "Local only"),
+        kv("Model", data.cloud.api_key ? `Local, cloud ${data.cloud.fallback ? "as fallback" : "on request"} (${data.cloud.model})` : "Local only"),
         ...Object.entries(data.connector_modes).map(([k, v]) => kv(PRETTY[k] || k, MODES.find(([m]) => m === v)?.[1] || v))),
       nav(busy ? "Setting up…" : "Finish setup")],
   ];
@@ -112,6 +108,12 @@ export async function wizard(setup, onDone) {
     if (step === 1) {
       if (data.password.length < 8) { error = "The password needs at least 8 characters."; return draw(); }
       if (data.password !== data.password2) { error = "The two passwords are different."; return draw(); }
+    }
+    if (NAMES[step] === "Cloud" && data.cloud.api_key) {
+      busy = true; draw();
+      try { error = await checkCloud(data.cloud, { "x-setup-token": data.setup_token }) || ""; } catch (x) { error = x.message; }
+      busy = false;
+      if (error) return draw();
     }
     if (step < pages.length - 1) return go(step + 1);
     busy = true; error = ""; draw();

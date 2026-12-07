@@ -13,8 +13,7 @@ from .db import DB
 
 DEFAULTS: dict[str, Any] = {
     "language": cfg.assistant_language,
-    "cloud": {"enabled": False, "provider": "", "model": "", "api_key": "", "base_url": "",
-              "fallback": False},
+    "cloud": {"enabled": False, "model": "anthropic/claude-sonnet-5.5", "api_key": "", "fallback": False},
     "proactive": {
         "enabled": True,
         "collect_interval_min": 10,
@@ -30,11 +29,7 @@ DEFAULTS: dict[str, Any] = {
     "ui": {"theme": "auto"},
 }
 
-PROVIDERS = {
-    "anthropic": "https://api.anthropic.com/v1",
-    "openai": "https://api.openai.com/v1",
-    "openrouter": "https://openrouter.ai/api/v1",
-}
+CLOUD_KEYS = ("enabled", "model", "api_key", "fallback")
 
 
 def _merge(base: dict, over: dict) -> dict:
@@ -59,13 +54,17 @@ class Settings:
         self.base = load_yaml_defaults()
 
     def all(self) -> dict[str, Any]:
-        return _merge(self.base, self.db.get_setting("user", {}))
+        s = _merge(self.base, self.db.get_setting("user", {}))
+        s["cloud"] = {k: s["cloud"].get(k) for k in CLOUD_KEYS}  # drop keys of older versions
+        return s
 
     def update(self, patch: dict[str, Any]) -> dict[str, Any]:
         cur = self.db.get_setting("user", {})
         cloud = patch.get("cloud")
-        if isinstance(cloud, dict) and cloud.get("api_key") in ("", None, "********"):
-            cloud = {k: v for k, v in cloud.items() if k != "api_key"}  # keep the stored key
+        if isinstance(cloud, dict):
+            cloud = {k: v for k, v in cloud.items() if k in CLOUD_KEYS}
+            if cloud.get("api_key") in ("", None, "********"):
+                cloud.pop("api_key", None)  # keep the stored key
             patch = {**patch, "cloud": cloud}
         merged = _merge(cur, patch)
         self.db.set_setting("user", merged)
@@ -78,8 +77,7 @@ class Settings:
         return s
 
     def cloud_base_url(self) -> str:
-        c = self.all()["cloud"]
-        return c.get("base_url") or PROVIDERS.get(c.get("provider", ""), "")
+        return cfg.cloud_base_url
 
     @property
     def configured(self) -> bool:

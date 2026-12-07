@@ -13,6 +13,7 @@ user's request. Deviations are in `docs/decisions/`.
 | Gatekeeper | done | 13 unit tests, 16 injection cases against a gullible fake model and against the real model |
 | Connectors | done, real mailbox untested | notes, files, fetch (SSRF tests), search; calendar CalDAV create and list tested against Radicale; mail (IMAP/SMTP) needs a real account |
 | Accounts from the app | done (ADR 0010) | wizard and Menu, Apps; presets Gmail, iCloud, Fastmail, Other; connection test with rollback; sealed credentials (unit and e2e tests) |
+| Cloud model | done, real key untested (ADR 0011) | OpenRouter only; key and model checked before saving (unit tests with a mocked OpenRouter); fallback and forced cloud covered by router tests |
 | Agent, memory, dreaming | done | 36 unit tests in `core`, E2 memory 5/5 on the real model, before and after dreaming |
 | Proactive engine | done | tool-less by construction (test), real model flags both injection mails, finds the replies that are due; one miss (Mario's unanswered mail folded into a calendar card) |
 | Notifications (ntfy) | done | approval pushes with Approve and Deny verified in `make e2e`; phone side not tried |

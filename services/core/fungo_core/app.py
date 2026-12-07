@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, Up
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from . import accounts, auth, notify, resolve, telegram
+from . import accounts, auth, cloud, notify, resolve, telegram
 from .agent import Agent
 from .collectors import Collectors
 from .config import cfg
@@ -25,7 +25,7 @@ from .llm import Router
 from .memory import Memory
 from .proactive import Proactive
 from .scheduler import Jobs
-from .settings import PROVIDERS, Settings
+from .settings import Settings
 from .vault import Vault
 
 log = logging.getLogger("fungo")
@@ -173,7 +173,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     @app.get("/api/setup/status")
     async def setup_status():
         return {"setup_done": d.settings.configured, "needs_setup_token": bool(cfg.setup_token),
-                "providers": list(PROVIDERS), "default_language": cfg.assistant_language}
+                "cloud_models": cloud.SUGGESTED, "default_language": cfg.assistant_language}
 
     @app.get("/api/setup/checks")
     async def setup_checks():
@@ -409,6 +409,19 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     @app.put("/api/connectors/{name}/mode", dependencies=[Depends(require)])
     async def connector_mode(name: str, body: dict[str, str]):
         return await d.gk.admin("PUT", f"/connectors/{name}/mode", json=body)
+
+    # ---- cloud model (OpenRouter) ----------------------------------------------------------
+    @app.post("/api/cloud/check", dependencies=[Depends(require_or_setup)])
+    async def cloud_check(body: dict[str, Any], request: Request):
+        auth.check_rate(request.client.host if request.client else "?")
+        key = str(body.get("api_key") or "")
+        if key in ("", "********"):
+            key = d.settings.all()["cloud"].get("api_key") or ""
+        return await cloud.check(key, str(body.get("model") or ""))
+
+    @app.get("/api/cloud/models", dependencies=[Depends(require_or_setup)])
+    async def cloud_models():
+        return cloud.SUGGESTED
 
     # ---- accounts (mail, calendar) ----------------------------------------------------------
     @app.get("/api/accounts", dependencies=[Depends(require_or_setup)])

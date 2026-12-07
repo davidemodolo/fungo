@@ -48,6 +48,7 @@ def env(tmp_path, llm, monkeypatch):
     monkeypatch.setattr(cfg, "data_dir", tmp_path)
     monkeypatch.setattr(cfg, "config_dir", tmp_path / "config")
     monkeypatch.setattr(cfg, "sqush_url", llm.url)
+    monkeypatch.setattr(cfg, "cloud_base_url", "https://openrouter.ai/api/v1")
     monkeypatch.setattr(cfg, "embeddings_url", llm.url)
     monkeypatch.setattr(cfg, "setup_token", "tok-123")
     monkeypatch.setattr(cfg, "internal_token", "internal-secret")

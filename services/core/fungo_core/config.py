@@ -11,6 +11,8 @@ class Cfg:
     config_dir = Path(os.environ.get("CONFIG_DIR", "/config"))
     sqush_url = os.environ.get("SQUSH_URL", "http://sqush:8080")
     local_model = os.environ.get("LOCAL_MODEL", "qwen4-35b-a3b-vision")
+    # The only cloud provider is OpenRouter (ADR 0002). Tests point this at a fake server.
+    cloud_base_url = os.environ.get("CLOUD_BASE_URL", "https://openrouter.ai/api/v1")
     embeddings_url = os.environ.get("EMBEDDINGS_URL", "http://embeddings:8080")
     embed_model = os.environ.get("EMBED_MODEL", "embedding")
     whisper_url = os.environ.get("WHISPER_URL", "http://whisper:8000")

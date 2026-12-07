@@ -18,7 +18,7 @@ change needs a restart, which `core` cannot do without access to the Docker sock
 - `embed`: the CPU embeddings server.
 - Every call writes `llm_log(logical, target, ok, ms, purpose)`, never content, so the app can
   show where an answer came from.
-- Providers are any OpenAI compatible endpoint; presets for Anthropic, OpenAI, OpenRouter.
+- The cloud provider is OpenRouter only (ADR 0011); the router speaks the OpenAI API.
 - The API key is stored in the core SQLite database and masked in every API answer.
 
 ## Rejected
