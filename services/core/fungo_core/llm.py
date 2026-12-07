@@ -40,7 +40,7 @@ class Router:
         base = self.settings.cloud_base_url()
         if not (c["enabled"] and c.get("api_key") and c.get("model") and base):
             return None
-        return base, {"authorization": f"Bearer {c['api_key']}"}, c["model"]
+        return base, {"authorization": f"Bearer {c['api_key']}", "x-title": "Fungo"}, c["model"]
 
     def cloud_available(self) -> bool:
         return self._cloud() is not None

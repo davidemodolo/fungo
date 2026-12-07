@@ -15,8 +15,9 @@ def cloud():
 
 
 def enable_cloud(env, cloud, fallback=True):
-    env.settings.update({"cloud": {"enabled": True, "api_key": "k", "model": "m",
-                                   "base_url": cloud.url + "/v1", "fallback": fallback}})
+    from fungo_core.config import cfg
+    cfg.cloud_base_url = cloud.url + "/v1"      # the env fixture restores cfg between tests
+    env.settings.update({"cloud": {"enabled": True, "api_key": "k", "model": "m", "fallback": fallback}})
 
 
 async def test_chat_stays_local_by_default(env, llm):
@@ -74,3 +75,10 @@ async def test_cloud_key_is_masked_in_public_settings(env, cloud):
     assert env.settings.public()["cloud"]["api_key"] == "********"
     env.settings.update({"cloud": {"api_key": "********", "model": "m2"}})   # UI sends the mask back
     assert env.settings.all()["cloud"]["api_key"] == "k"
+
+
+def test_cloud_settings_keep_only_known_keys(env):
+    env.settings.update({"cloud": {"provider": "openai", "base_url": "https://evil.example", "model": "x/y"}})
+    c = env.settings.all()["cloud"]
+    assert set(c) == {"enabled", "model", "api_key", "fallback"} and c["model"] == "x/y"
+    assert env.settings.cloud_base_url() == "https://openrouter.ai/api/v1"
