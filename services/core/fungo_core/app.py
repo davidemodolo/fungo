@@ -376,6 +376,13 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     async def actions(status: str | None = None):
         return await d.gk.admin("GET", "/actions", params={"status": status} if status else None)
 
+    @app.get("/api/actions/{aid}", dependencies=[Depends(require)])
+    async def action(aid: str):
+        try:
+            return await d.gk.admin("GET", f"/actions/{aid}")
+        except httpx.HTTPStatusError as e:
+            raise HTTPException(e.response.status_code, "Unknown action") from e
+
     @app.post("/api/actions/{aid}/approve", dependencies=[Depends(require)])
     async def approve(aid: str):
         return await d.gk.admin("POST", f"/actions/{aid}/approve")

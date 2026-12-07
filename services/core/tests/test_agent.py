@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 
 async def run(agent, text, **kw):
     return [ev async for ev in agent.chat(text, **kw)]
@@ -47,6 +49,8 @@ async def test_pending_confirmation_is_reported(env, llm):
     events = await run(env.agent, "reply to Mario")
     tool_ev = [e for e in events if e["type"] == "tool" and e["status"] != "running"][0]
     assert tool_ev["status"] == "pending_confirmation" and tool_ev["action_id"] == "abc"
+    meta = env.db.q("SELECT meta_json FROM messages WHERE role='assistant'")[-1]["meta_json"]
+    assert json.loads(meta)["actions"] == ["abc"]     # the chat shows the approval again when reopened
 
 
 async def test_memory_save_tool_and_recall_in_new_conversation(env, llm):
