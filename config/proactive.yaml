@@ -1,0 +1,11 @@
+# Defaults for the proactive engine. The Settings page and the first run wizard override these.
+proactive:
+  enabled: true
+  collect_interval_min: 10
+  process_interval_min: 5
+  push_min_priority: 2          # 0 info, 1 low, 2 notify, 3 urgent
+  max_notifications_per_day: 6
+  quiet_hours: {start: "22:00", end: "07:30"}
+  digest_time: "08:00"
+  sources: {mail: true, calendar: true, notes: true}
+  batch_size: 8
