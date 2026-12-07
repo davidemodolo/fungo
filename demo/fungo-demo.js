@@ -6,7 +6,7 @@
 (() => {
   "use strict";
   const KEY = "fungo-demo-v1";
-  const DEMO_PASSWORD = "demo";
+  const DEMO_PASSWORD = "fungo-demo";   // 8 characters at least, like every Fungo password
   const now = () => Date.now() / 1000;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const id = () => Math.random().toString(16).slice(2, 14);
@@ -439,7 +439,7 @@
     const bar = document.createElement("div");
     bar.className = "demo-strip"; bar.setAttribute("role", "note"); bar.setAttribute("aria-label", "About this demo");
     const text = document.createElement("p");
-    text.textContent = `Demo with made up data, nothing leaves your browser. Password: ${DEMO_PASSWORD}`;
+    text.textContent = `Demo with made up data, nothing leaves your browser. Password: ${DEMO_PASSWORD}, or the one you chose in First run.`;
     const btn = (label, title, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.title = title; b.onclick = fn; return b; };
     const docs = document.createElement("a"); docs.href = "../"; docs.textContent = "Docs";
     bar.append(text, btn("First run", "Start again from the setup wizard", () => reset(true)), btn("Reset", "Back to the demo data", () => reset(false)), docs);

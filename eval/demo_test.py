@@ -17,6 +17,8 @@ from harness import ROOT, browser_path, check, failures
 from playwright.sync_api import expect, sync_playwright
 
 OUT = ROOT / "eval/results/demo"
+# The sign in password the docs give (docs/try.md); fungo-demo.js must accept it.
+DOCS_PASSWORD = re.search(r"sign in password is `([^`]+)`", (ROOT / "docs/try.md").read_text()).group(1)
 
 
 def serve(site: Path) -> tuple[str, http.server.ThreadingHTTPServer]:
@@ -108,11 +110,33 @@ def main() -> int:
         expect(page.get_by_role("button", name="Save settings")).to_be_visible()
         check("settings open", True)
 
+        print("Sign out and in")
+        page.get_by_role("button", name="Menu").click()
+        page.locator("dialog.sheet[open]").get_by_role("button", name="Sign out").click()
+        password = page.get_by_label("Password")
+        password.fill(DOCS_PASSWORD)
+        page.get_by_role("button", name="Sign in").click()
+        expect(page.locator(".hello h1")).to_be_visible(timeout=10000)
+        check("the password given in the docs signs in", True)
+
         print("First run wizard")
         page.get_by_role("button", name="First run").click()
         expect(page.get_by_role("heading", name=re.compile("Welcome", re.I))).to_be_visible(timeout=10000)
-        check("the demo can start from the wizard", True)
         page.screenshot(path=OUT / "03-wizard.png")
+        page.get_by_role("button", name="Start").click()
+        page.get_by_label("Password", exact=True).fill("short")
+        page.get_by_label("Repeat password").fill("short")
+        page.get_by_role("button", name="Continue").click()
+        expect(page.get_by_text("at least 8 characters").last).to_be_visible()
+        page.get_by_label("Password", exact=True).fill("my-own-password")
+        page.get_by_label("Repeat password").fill("my-own-password")
+        finish = page.get_by_role("button", name="Finish setup")
+        while not finish.is_visible():
+            page.get_by_role("button", name="Continue").click()
+        finish.click()
+        page.get_by_role("button", name="Open Fungo").click(timeout=15000)
+        expect(page.locator(".hello h1")).to_be_visible(timeout=15000)
+        check("the wizard refuses a short password and finishes with a valid one", True)
 
         check("no JavaScript errors in the console", not errors, "; ".join(errors)[:300])
         b.close()
