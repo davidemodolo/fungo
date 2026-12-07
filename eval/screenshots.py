@@ -71,7 +71,7 @@ def main() -> int:
         page.get_by_text("Answered locally").first.wait_for(timeout=30000)
         msg.fill("Reply to Mario that Thursday works")
         page.get_by_role("button", name="Send").click()
-        page.get_by_text("waiting for your approval").first.wait_for(timeout=30000)
+        page.locator(".msg .inline-approval .card").first.wait_for(timeout=30000)
         shot("chat")
         page.evaluate("fetch('/api/memory/dream', {method: 'POST'})")
         page.wait_for_timeout(4000)

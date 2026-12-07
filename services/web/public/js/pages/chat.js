@@ -3,6 +3,7 @@
 import { api, chatStream } from "../api.js";
 import { h, icon, orb, roundBtn, segmented, sheet, formatText, ago, clock, dayLabel, tile, PRETTY } from "../ui.js";
 import { setHandler, takePending } from "../composer.js";
+import { approvalCard } from "./actions.js";
 
 const SUGGESTIONS = ["What is on my calendar today?", "Anything important in my mail?", "Remember that I prefer short answers"];
 const BUILTIN = { memory_save: "Saved to memory", memory_search: "Searched memory", actions__get_status: "Checked an approval" };
@@ -45,6 +46,15 @@ export async function chat(main, { dock }) {
     const el = h("div", { class: "msg assistant" }, body, pills);
     log.append(el); return { el, body, pills };
   }
+  // An action the assistant prepared in this chat is approved here, under its answer.
+  async function approvalIn(el, id) {
+    const slot = h("div", { class: "inline-approval" });
+    el.append(slot);
+    const draw = async () => {
+      try { slot.replaceChildren(approvalCard(await api(`/api/actions/${id}`), draw)); } catch { slot.remove(); }
+    };
+    await draw();
+  }
   const wherePill = (t) => h("span", { class: "pill" }, icon(t === "cloud" ? "globe" : "spark", 13), t === "cloud" ? "Answered by the cloud model" : "Answered locally");
 
   function empty() {
@@ -61,7 +71,10 @@ export async function chat(main, { dock }) {
     if (!c.messages.length) return empty();
     for (const m of c.messages) {
       if (m.role === "user") userMsg(m.content, [], m.created_at);
-      else if (m.role === "assistant") botMsg(m.content, m.meta, m.created_at);
+      else if (m.role === "assistant") {
+        const { el } = botMsg(m.content, m.meta, m.created_at);
+        for (const id of m.meta?.actions || []) approvalIn(el, id);
+      }
     }
     window.scrollTo(0, document.body.scrollHeight);
   }
@@ -105,7 +118,8 @@ export async function chat(main, { dock }) {
           if (!p) { p = h("span", { class: "pill" }); live.set(ev.name, p); pills.append(p); }
           if (ev.status === "running") p.replaceChildren(h("span", { class: "spin" }), label);
           else if (ev.status === "pending_confirmation") {
-            p.replaceWith(h("a", { class: "pill wait", href: "#/home" }, h("span", { class: "dot-o" }), `${label}, waiting for your approval`));
+            p.replaceChildren(tile(conn), label);
+            if (ev.action_id) approvalIn(el, ev.action_id);
             window.dispatchEvent(new Event("fungo:changed"));
           } else p.replaceChildren(tile(conn), label, ev.status === "ok" ? "" : ` (${ev.status})`);
         }
