@@ -1,0 +1,42 @@
+# Development and tests: fake mail and calendar with deterministic data (including injection attempts).
+# Use: COMPOSE_FILE=compose.yaml:compose.dev.yaml
+services:
+  # The fake web fixture answers to these names in dev: switch the real ones off.
+  mcp-fetch: {profiles: [real-web]}
+  mcp-search: {profiles: [real-web]}
+  searxng: {profiles: [real-web]}
+  # Demo mailbox and calendar answer to the real names: the real connectors would clash with them.
+  mcp-mail: {profiles: [real-accounts]}
+  mcp-calendar: {profiles: [real-accounts]}
+  fake-mail:
+    image: fungo/mcp:local
+    command: ["python", "-m", "fungo_mcp.fake_mail"]
+    networks: {default: {aliases: [mcp-mail]}}
+    environment: {SENT_FILE: /tmp/sent.json}
+    restart: unless-stopped
+    mem_limit: 128m
+  fake-calendar:
+    image: fungo/mcp:local
+    command: ["python", "-m", "fungo_mcp.fake_calendar"]
+    networks: {default: {aliases: [mcp-calendar]}}
+    restart: unless-stopped
+    mem_limit: 128m
+  fake-web:
+    image: fungo/mcp:local
+    command: ["python", "-m", "fungo_mcp.fake_web"]
+    networks: {default: {aliases: [mcp-fetch, mcp-search]}}
+    restart: unless-stopped
+    mem_limit: 128m
+  fake-llm:
+    profiles: [fake-model]   # dev.env enables it; use COMPOSE_PROFILES=local for the real Sqush
+    image: fungo/core:local
+    command: ["python", "/fixtures/fake_llm.py"]
+    user: "${FUNGO_UID:-1000}:${FUNGO_GID:-1000}"
+    networks: {default: {aliases: [sqush]}}
+    environment: {FAKE_LLM_GULLIBLE: "true"}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 10s
+    volumes: ["./mcp/fixtures:/fixtures:ro"]
+    restart: unless-stopped
+    mem_limit: 128m

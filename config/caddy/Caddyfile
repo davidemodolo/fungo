@@ -1,0 +1,47 @@
+{
+	# Certificates for *.ts.net come from the host's Tailscale (see compose.tailscale.yaml).
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+		}
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+		-Server
+	}
+}
+
+{$SITE_ADDRESS} {
+	import security_headers
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy core:8200 {
+			flush_interval -1
+			transport http {
+				response_header_timeout 15m
+			}
+		}
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$NTFY_SITE_ADDRESS} {
+	reverse_proxy ntfy:80 {
+		flush_interval -1
+	}
+}

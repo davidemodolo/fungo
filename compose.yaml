@@ -1,0 +1,243 @@
+# Fungo: everything runs from here. Only caddy publishes ports (on BIND_IP, the Tailscale address).
+name: fungo
+
+x-restart: &restart
+  restart: unless-stopped
+
+# Containers write to ./data as the host user, so nothing there ends up owned by root.
+# STATE_DIR holds what belongs to one installation (database, memory, accounts): ./data for the
+# real one, ./data/dev for the test stack, so tests never touch your data.
+x-user: &user
+  user: "${FUNGO_UID:-1000}:${FUNGO_GID:-1000}"
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  # ---- models ---------------------------------------------------------------------------------
+  sqush:
+    profiles: ["local"]     # leave the profile out to use SQUSH_URL (an external Sqush) instead
+    build:
+      context: .
+      dockerfile: docker/sqush.Dockerfile
+      additional_contexts:
+        sqush: ./data/sqush-src      # created by `make sqush-src`: the Sqush repo without models
+    image: fungo/sqush:local
+    <<: [*restart, *logging]
+    environment:
+      CACHE_RAM: ${CACHE_RAM:-8192}
+      CTX: ${SQUSH_CTX:-262144}
+      LLAMA_ARG_N_CPU_MOE: ${SQUSH_N_CPU_MOE:-0}   # >0 keeps the experts of that many layers on the CPU
+    volumes:
+      - ${SQUSH_DIR}/models:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/v1/models | grep -q qwen4-35b-a3b-vision"]
+      interval: 20s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  embeddings:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13043@sha256:fd349ea1bebb5b2eb1e31987260d955261d6c9f2d72bf7768d7922e76f0dcb1a
+    <<: [*restart, *logging, *user]
+    command: >
+      -hf ${EMBED_REPO:-Qwen/Qwen3-Embedding-0.6B-GGUF}:${EMBED_QUANT:-Q8_0}
+      --embeddings --pooling last --alias embedding -c 8192 -ub 2048 -t 4
+      --host 0.0.0.0 --port 8080
+    environment:
+      LLAMA_CACHE: /models
+    volumes:
+      - ./data/models-embed:/models
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  whisper:
+    build: ./services/whisper
+    image: fungo/whisper:local
+    <<: [*restart, *logging, *user]
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+    volumes:
+      - ./data/models-whisper:/models
+    mem_limit: 3g
+
+  # ---- our services ----------------------------------------------------------------------------
+  gatekeeper:
+    build: ./services/gatekeeper
+    image: fungo/gatekeeper:local
+    <<: [*restart, *logging, *user]
+    environment:
+      POLICY_FILE: /config/policy.yaml
+      DB_PATH: /data/gatekeeper.sqlite
+      CORE_URL: http://core:8200
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      GATEKEEPER_TOKEN_INTERACTIVE: ${GATEKEEPER_TOKEN_INTERACTIVE}
+      GATEKEEPER_TOKEN_BACKGROUND: ${GATEKEEPER_TOKEN_BACKGROUND}
+      GATEKEEPER_TOKEN_ADMIN: ${GATEKEEPER_TOKEN_ADMIN}
+    volumes:
+      - ./config/policy.yaml:/config/policy.yaml:ro
+      - ${STATE_DIR:-./data}/gatekeeper:/data
+    mem_limit: 512m
+
+  core:
+    build: ./services/core
+    image: fungo/core:local
+    <<: [*restart, *logging, *user]
+    depends_on:
+      gatekeeper: {condition: service_healthy}
+    environment:
+      DATA_DIR: /data
+      CONFIG_DIR: /config
+      SQUSH_URL: ${SQUSH_URL:-http://sqush:8080}
+      EMBEDDINGS_URL: http://embeddings:8080
+      WHISPER_URL: http://whisper:8000
+      GATEKEEPER_URL: http://gatekeeper:8100
+      GATEKEEPER_TOKEN_INTERACTIVE: ${GATEKEEPER_TOKEN_INTERACTIVE}
+      GATEKEEPER_TOKEN_BACKGROUND: ${GATEKEEPER_TOKEN_BACKGROUND}
+      GATEKEEPER_TOKEN_ADMIN: ${GATEKEEPER_TOKEN_ADMIN}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      SETUP_TOKEN: ${SETUP_TOKEN}
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      DEMO_ACCOUNTS: ${DEMO_ACCOUNTS:-false}
+      NTFY_URL: http://ntfy:80
+      NTFY_TOKEN: ${NTFY_TOKEN}
+      NTFY_USER: ${NTFY_USER:-fungo}
+      NTFY_PASSWORD: ${NTFY_PASSWORD}
+      NTFY_PUBLIC_URL: ${NTFY_PUBLIC_URL}
+      NTFY_TOPIC: ${NTFY_TOPIC:-fungo}
+      PUBLIC_URL: ${PUBLIC_URL}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_USER_ID: ${TELEGRAM_ALLOWED_USER_ID:-}
+      ASSISTANT_LANGUAGE: ${ASSISTANT_LANGUAGE:-it}
+      TZ: ${TZ:-Europe/Rome}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${STATE_DIR:-./data}/core:/data
+      - ${STATE_DIR:-./data}/secrets:/secrets
+      - ./config:/config:ro
+    mem_limit: 1g
+
+  # ---- connectors (reached only through the gatekeeper) --------------------------------------------
+  mcp-notes:
+    build: {context: ./mcp, dockerfile: Dockerfile}
+    image: fungo/mcp:local
+    <<: [*restart, *logging, *user]
+    command: ["python", "-m", "fungo_mcp.notes"]
+    environment: {NOTES_DIR: /notes}
+    volumes:
+      - ${NOTES_DIR:-./data/notes}:/notes
+    mem_limit: 256m
+
+  mcp-files:
+    image: fungo/mcp:local
+    <<: [*restart, *logging]
+    command: ["python", "-m", "fungo_mcp.files"]
+    environment: {FILES_DIR: /files}
+    volumes:
+      - ${FILES_DIR:-./data/files}:/files:ro
+    mem_limit: 256m
+
+  mcp-search:
+    image: fungo/mcp:local
+    <<: [*restart, *logging]
+    command: ["python", "-m", "fungo_mcp.search"]
+    environment: {SEARXNG_URL: "http://searxng:8080"}
+    mem_limit: 256m
+
+  mcp-fetch:
+    image: fungo/mcp:local
+    <<: [*restart, *logging]
+    command: ["python", "-m", "fungo_mcp.fetch"]
+    mem_limit: 256m
+
+  mcp-mail:
+    image: fungo/mcp:local
+    <<: [*restart, *logging, *user]
+    command: ["python", "-m", "fungo_mcp.mail"]
+    environment:
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      # Older setups: the account can still come from .env instead of the app.
+      IMAP_HOST: ${IMAP_HOST:-}
+      IMAP_PORT: ${IMAP_PORT:-993}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    volumes:
+      - ${STATE_DIR:-./data}/secrets/mail:/run/fungo:ro      # only its own credentials (ADR 0010)
+    mem_limit: 256m
+
+  mcp-calendar:
+    image: fungo/mcp:local
+    <<: [*restart, *logging, *user]
+    command: ["python", "-m", "fungo_mcp.calendars"]
+    environment:
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      ICS_URL: ${ICS_URL:-}
+      TZ: ${TZ:-Europe/Rome}
+    volumes:
+      - ${STATE_DIR:-./data}/secrets/calendar:/run/fungo:ro
+    mem_limit: 256m
+
+  searxng:
+    image: searxng/searxng:latest@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581
+    <<: [*restart, *logging]
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET}
+    volumes:
+      - ./config/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    mem_limit: 512m
+
+  # ---- notifications and edge ---------------------------------------------------------------------
+  ntfy:
+    image: binwiederhier/ntfy:v2.15.0@sha256:aa10e84da624f65be107f9317dbf6e212fa812e0ebf62e74d032d0762eccc930
+    <<: [*restart, *logging, *user]
+    command: ["serve"]
+    environment:
+      NTFY_BASE_URL: ${NTFY_PUBLIC_URL}
+      NTFY_AUTH_USERS: ${NTFY_AUTH_USERS}
+      NTFY_AUTH_TOKENS: ${NTFY_AUTH_TOKENS}
+      NTFY_AUTH_ACCESS: ${NTFY_AUTH_ACCESS}
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_ENABLE_LOGIN: "false"
+      TZ: ${TZ:-Europe/Rome}
+    volumes:
+      - ${STATE_DIR:-./data}/ntfy:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/v1/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+
+  caddy:
+    image: caddy:2.11@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    <<: [*restart, *logging, *user]
+    depends_on: [core]
+    environment:
+      SITE_ADDRESS: ${CADDY_SITE_ADDRESS}
+      NTFY_SITE_ADDRESS: ${CADDY_NTFY_SITE_ADDRESS}
+    ports:
+      - "${BIND_IP}:${PUBLIC_PORT:-443}:${CADDY_CONTAINER_PORT:-443}"
+      - "${BIND_IP}:${NTFY_PUBLIC_PORT:-8443}:${CADDY_NTFY_CONTAINER_PORT:-8443}"
+    volumes:
+      - ./config/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./services/web/public:/srv/web:ro
+      - ${STATE_DIR:-./data}/caddy:/data
+    mem_limit: 256m

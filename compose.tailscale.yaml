@@ -1,0 +1,6 @@
+# Lets Caddy obtain the HTTPS certificate of this machine's *.ts.net name from the host's tailscaled.
+# Enabled through COMPOSE_FILE in .env. Needs "HTTPS Certificates" enabled in the Tailscale admin console.
+services:
+  caddy:
+    volumes:
+      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock
