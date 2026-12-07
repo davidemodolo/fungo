@@ -168,10 +168,13 @@ body.thinking[data-page="wizard"] .aura { opacity: 1; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600;
   color: hsl(var(--h) 30% 28%); background: hsl(var(--h) 35% 82%); }
 .people small { font-size: 11.5px; color: var(--ink-60); }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
-.fact { background: var(--card-in); border-radius: var(--r-in); padding: 9px 12px; display: grid; gap: 1px; }
+/* Two columns on a phone card; long words wrap inside their box instead of spilling out */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 6px; }
+.fact { background: var(--card-in); border-radius: var(--r-in); padding: 9px 12px; display: grid; gap: 1px; align-content: start;
+  min-width: 0; overflow-wrap: break-word; }
 .fact small { color: var(--ink-60); font-size: 12.5px; } .fact b { font-weight: 600; font-size: 14.5px; }
 .more-prompts .link { min-height: 32px; padding: 4px 6px; }
+.card-actions .btn { padding: 8px 18px; line-height: 1.3; text-align: center; }
 
 /* Few cards on a wide screen: keep them in the middle of the page, like a desk */
 @media (min-width: 900px) {
