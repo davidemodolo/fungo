@@ -11,7 +11,9 @@ settings and the first run wizard.
     - The assistant's answers are scripted, not written by a model, so it understands only a few
       kinds of request (below).
     - Connecting an account always succeeds and checking a cloud key never does: there is no
-      server to talk to. The sign in password is `demo`.
+      server to talk to.
+    - The sign in password is `fungo-demo`. If you start again from the first run wizard, the
+      password you choose there (8 characters at least) replaces it.
 
 ## Things to try
 
