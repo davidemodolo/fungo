@@ -94,7 +94,7 @@ of the wizard) and subscribe to the topic. Approval requests arrive with Approve
 Fungo works fully offline. If you want a cloud model too, for when the local one is busy or for a
 harder question, create a key at [openrouter.ai/keys](https://openrouter.ai/keys), add some credit
 and paste the key in the wizard or in *Menu, Settings*. One key gives you models from Anthropic,
-OpenAI, Google and others; the default is `anthropic/claude-sonnet-5.5`, and
+OpenAI, Google and others; the default is `anthropic/claude-haiku-5.5` (cheap and good), and
 `qwen/qwen4-35b-a3b` is the same model as the local one for a few cents. Fungo checks the key and
 the model before saving them.
 
