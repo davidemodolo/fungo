@@ -24,11 +24,11 @@ build: sqush-src ## build all images
 	$(COMPOSE) build
 
 up: sqush-src ## start the stack
-	@mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar}
+	@mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar,secrets/spotify}
 	$(COMPOSE) up -d --build
 
 dev-up: sqush-src ## start in local test mode (HTTP on 127.0.0.1:8088, fake mail and calendar)
-	@mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar}
+	@mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar,secrets/spotify}
 	$(DEV) up -d --build
 
 dev-down: ## stop the local test stack
@@ -36,7 +36,7 @@ dev-down: ## stop the local test stack
 
 pc-up: sqush-src ## use Fungo on this computer only (HTTP on 127.0.0.1:8088), real model and real accounts
 	$(DEV) --profile "*" down --remove-orphans
-	@mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar}
+	@mkdir -p data/{core,gatekeeper,ntfy,caddy,notes,files,models-embed,models-whisper,secrets/mail,secrets/calendar,secrets/spotify}
 	$(PC) up -d --build
 
 pc-down: ## stop the stack started by pc-up
@@ -62,7 +62,7 @@ lint: ## ruff on all Python code
 
 dev-reset: sqush-src ## wipe the dev data and start a fresh dev stack (the wizard shows again)
 	$(DEV) --profile "*" down -v --remove-orphans  # every profile: a real sqush left running would share the alias with fake-llm
-	@rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets && mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar}
+	@rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets && mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar,secrets/spotify}
 	$(DEV) up -d --build --wait
 
 ui-test: dev-reset ## drive the PWA (wizard, chat, approvals...) in a real browser against the dev stack
@@ -73,7 +73,7 @@ screenshots: dev-reset ## take the README screenshots (docs/screenshots) from a 
 
 eval: ## quality evaluation E1 to E5 and the injection corpus on the REAL model (needs the GPU free)
 	$(EVAL) --profile "*" down -v --remove-orphans
-	@rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets && mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar}
+	@rm -rf data/dev/core data/dev/gatekeeper data/dev/ntfy data/dev/secrets && mkdir -p data/{models-embed,models-whisper} data/dev/{core,gatekeeper,ntfy,caddy,notes,files,secrets/mail,secrets/calendar,secrets/spotify}
 	$(EVAL) up -d --build --wait --wait-timeout 900
 	uv run --quiet --project services/core --with pillow python eval/run_eval.py
 

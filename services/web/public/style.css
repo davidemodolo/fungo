@@ -168,15 +168,36 @@ body.thinking[data-page="wizard"] .aura { opacity: 1; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600;
   color: hsl(var(--h) 30% 28%); background: hsl(var(--h) 35% 82%); }
 .people small { font-size: 11.5px; color: var(--ink-60); }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
-.fact { background: var(--card-in); border-radius: var(--r-in); padding: 9px 12px; display: grid; gap: 1px; }
+/* Two columns on a phone card; long words wrap inside their box instead of spilling out */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 6px; }
+.fact { background: var(--card-in); border-radius: var(--r-in); padding: 9px 12px; display: grid; gap: 1px; align-content: start;
+  min-width: 0; overflow-wrap: break-word; }
 .fact small { color: var(--ink-60); font-size: 12.5px; } .fact b { font-weight: 600; font-size: 14.5px; }
 .more-prompts .link { min-height: 32px; padding: 4px 6px; }
+.card-actions .btn { padding: 8px 18px; line-height: 1.3; text-align: center; }
 
+/* Home: columns centred on their own, cards of their own width leaning towards the middle */
+.flow { display: flex; gap: 18px; align-items: center; justify-content: center; max-width: 1080px; margin: 0 auto; width: 100%; }
+.flow .col { flex: 1 1 0; min-width: 0; max-width: 350px; display: flex; flex-direction: column; gap: 14px;
+  animation: float 9s ease-in-out infinite alternate; }
+.flow .col:first-child:not(:last-child) { align-items: flex-end; }
+.flow .col:last-child:not(:first-child) { align-items: flex-start; }
+.flow .col:nth-child(2):not(:last-child) { align-items: center; animation-duration: 11s; animation-delay: -4s; }
+.flow .col:nth-child(3) { animation-duration: 10s; animation-delay: -7s; }
+.flow .card { margin: 0; width: 100%; }
+.flow .card.note { width: auto; max-width: 100%; }
+/* a small sideways nudge, so the edges do not line up like a table */
+.flow .card:nth-child(3n+2) { margin-inline: 8px 0; } .flow .card:nth-child(3n) { margin-inline: 0 10px; }
+/* action cards open on tap to show the feedback row and "Why this?" */
+.flow .card:has(> .card-foot):not(.note) { cursor: pointer; }
+.flow .card:not(.note):not(.open) > .card-foot, .flow .card:not(.open) > .why { display: none; }
+.flow .card:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@keyframes float { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+@media (max-width: 679px) { .flow .col { align-items: stretch; } .flow .card.note { width: 100%; } .flow .card { margin-inline: 0 !important; } }
 /* Few cards on a wide screen: keep them in the middle of the page, like a desk */
 @media (min-width: 900px) {
   .page-home.few { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding-top: 40px; }
-  .page-home .board { columns: 3 280px; max-width: 1000px; margin: 0 auto; width: 100%; }
+  .page-home.few .flow { flex: 1; }
 }
 .inset { background: var(--card-in); border-radius: var(--r-in); padding: 10px 12px; display: grid; gap: 6px; }
 .kv { display: grid; grid-template-columns: minmax(80px, 30%) 1fr; gap: 10px; font-size: 13.5px; align-items: baseline; }
@@ -200,6 +221,7 @@ details.more pre { margin-top: 8px; background: var(--card-in); border-radius: 1
 .t-mail { background: linear-gradient(180deg, #4b93ff, var(--mail)); }
 .t-notes { background: linear-gradient(180deg, #ffd766, var(--notes)); color: #5b4300; }
 .t-files { background: linear-gradient(180deg, #7fb2ff, #5b8def); }
+.t-music { background: linear-gradient(180deg, #4fd889, #1f9d55); }
 .t-web { background: linear-gradient(180deg, #a4adb7, var(--web)); }
 .t-soft { background: var(--soft); color: var(--ink-80); }
 .t-cal { background: var(--cal); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 0; line-height: 1; }
@@ -440,3 +462,26 @@ a.ext::after { content: " \2197"; }
 /* An approval prepared in a chat sits under the answer that prepared it. */
 .msg .inline-approval { margin-top: 12px; }
 .msg .inline-approval .card { margin: 0; }
+
+/* Numbered setup steps in a sheet (Spotify). */
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-80); }
+.steps code.copy { display: block; margin: 4px 0 2px; padding: 6px 8px; border-radius: 8px; background: var(--soft);
+  font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+
+/* Now playing (Spotify) on Home: one compact row tinted with the cover's colour. */
+.card.music { --tint: #2b2d31; flex-direction: row; align-items: center; gap: 12px; padding: 9px 12px 9px 9px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 88%, #fff) 0%, var(--tint) 70%);
+  color: #fff; transition: background .6s ease; }
+.flow .card.music { width: auto; max-width: 100%; min-width: min(100%, 270px); }
+.music .cover { flex: none; width: 46px; height: 46px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  background: rgba(255,255,255,.12); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.music .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.music .meta { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.music .meta b { font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music .meta small { font-size: 12px; color: rgba(255,255,255,.72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music .mbtn { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #fff;
+  display: grid; place-items: center; cursor: pointer; }
+.music .mbtn.main { width: 36px; height: 36px; background: rgba(255,255,255,.18); }
+.music .mbtn .icon { fill: currentColor; stroke-width: 2.6; }
+.music .mbtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.music.paused .cover { opacity: .8; }

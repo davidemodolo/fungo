@@ -42,6 +42,11 @@ const ICONS = {
   apps: [["rect", { x: 4.5, y: 4.5, width: 6, height: 6, rx: 1.8 }], ["rect", { x: 13.5, y: 4.5, width: 6, height: 6, rx: 1.8 }], ["rect", { x: 4.5, y: 13.5, width: 6, height: 6, rx: 1.8 }], ["rect", { x: 13.5, y: 13.5, width: 6, height: 6, rx: 1.8 }]],
   pulse: [P("M3.5 12h4l2-5 4 10 2-5h5")],
   gear: [["circle", { cx: 12, cy: 12, r: 3 }], P("M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6")],
+  play: [P("M8 5.5v13l10.5-6.5z")],
+  pause: [P("M8.5 5.5v13M15.5 5.5v13")],
+  next: [P("M6.5 6l8 6-8 6zM17.5 5.5v13")],
+  prev: [P("M17.5 6l-8 6 8 6zM6.5 5.5v13")],
+  music: [P("M9 17.5V6.5l10-2v11"), ["circle", { cx: 6.8, cy: 17.5, r: 2.3 }], ["circle", { cx: 16.8, cy: 15.5, r: 2.3 }]],
   out: [P("M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4M10 8l-4 4 4 4M6 12h9")],
 };
 const NS = "http://www.w3.org/2000/svg";
@@ -67,7 +72,7 @@ export const orb = (variant = "idle", size = 160) =>
 
 // App tile: small rounded square with the app glyph, shown at the top left of a card.
 const TILES = { mail: ["mail", "t-mail"], notes: ["notes", "t-notes"], files: ["folder", "t-files"],
-  search: ["search", "t-web"], fetch: ["globe", "t-web"], approval: ["shield", "t-dark"], fungo: ["spark", "t-dark"] };
+  search: ["search", "t-web"], fetch: ["globe", "t-web"], spotify: ["music", "t-music"], approval: ["shield", "t-dark"], fungo: ["spark", "t-dark"] };
 export function tile(kind) {
   if (kind === "calendar") {
     const d = new Date();
@@ -77,7 +82,7 @@ export function tile(kind) {
   const [ico, cls] = TILES[kind] || TILES.fungo;
   return h("span", { class: `tile ${cls}`, "aria-hidden": "true" }, icon(ico, 17));
 }
-export const PRETTY = { mail: "Email", calendar: "Calendar", notes: "Notes", files: "Files", search: "Web search", fetch: "Web pages" };
+export const PRETTY = { mail: "Email", calendar: "Calendar", notes: "Notes", files: "Files", search: "Web search", fetch: "Web pages", spotify: "Spotify" };
 
 // Segmented pill control. options: [[value, label]]. Calls onChange(value).
 export function segmented(label, options, value, onChange) {

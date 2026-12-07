@@ -50,6 +50,25 @@ connectors:
     default_unknown: write
     tools:
       fetch: read
+  spotify:
+    url: http://mcp-spotify:8000/mcp
+    mode: read_write             # playback only: pausing a song should not wait for an approval
+    write_per_hour: 120          # its own budget, so skipping songs never blocks mail or calendar
+    default_unknown: write
+    tools:
+      now_playing: read
+      list_devices: read
+      search_music: read
+      my_playlists: read
+      recently_played: read
+      check_connection: read
+      play: {class: write, summary: "Play {what}"}
+      pause: write
+      next_track: write
+      previous_track: write
+      set_volume: write
+      add_to_queue: {class: write, summary: "Add {what} to the queue"}
+      transfer_playback: {class: write, summary: "Move playback to {device}"}
 limits:
   write_per_hour: 20
   pending_expiry_hours: 24

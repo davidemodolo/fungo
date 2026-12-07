@@ -1,4 +1,5 @@
-// Connecting mail and calendar with an app password (IMAP/SMTP, CalDAV or an iCal address).
+// Connecting mail and calendar with an app password (IMAP/SMTP, CalDAV or an iCal address), and
+// Spotify with the user's own app (OAuth).
 // Used by the first run wizard (with the setup token) and by Menu, Apps. Hosts, ports and the
 // provider instructions come from the server (/api/accounts presets).
 import { api } from "./api.js";
@@ -17,7 +18,8 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
     const row = (name, label, info, open) => {
       const a = st[name];
       const detail = st.demo ? "Demo data of the test stack"
-        : a.connected ? (name === "mail" ? a.address : `${a.user || "iCal address"}${a.can_create_events ? "" : " · read only"}`)
+        : a.connected ? (name === "mail" ? a.address : name === "spotify" ? a.user || "Connected"
+          : `${a.user || "iCal address"}${a.can_create_events ? "" : " · read only"}`)
         : a.broken ? "Connect it again: the saved login cannot be read" : info;
       return h("div", { class: "app-row" },
         h("div", { class: "app-id" }, tile(name),
@@ -33,6 +35,8 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
     box.replaceChildren(...[
       row("mail", "Email", "Not connected", mailSheet),
       row("calendar", "Calendar", "Not connected", (s) => calendarSheet(s)),
+      // Spotify needs a browser round trip to spotify.com, so it is offered after the wizard.
+      signedIn && !token && !st.demo ? row("spotify", "Spotify", "Not connected", spotifySheet) : null,
       st.vault_ready || st.demo ? null : h("p", { class: "err" }, "SECRETS_KEY is missing in .env: run make init, then make up.")].filter(Boolean));
   }
 
@@ -101,6 +105,34 @@ export function accountsPanel({ token = "", signedIn = true } = {}) {
       form.addEventListener("submit", async (e) => {
         e.preventDefault(); paint("", true);
         try { await call("/api/accounts/calendar", { method: "PUT", body: { ...v, kind: v.kind || st.presets[v.provider].calendar } }); toast("Calendar connected"); close(); draw(); }
+        catch (x) { paint(x.message); }
+      });
+      paint(); body.append(form);
+    });
+  }
+
+  // Spotify with the user's own developer app (ADR 0012): Fungo cannot ship a shared one.
+  function spotifySheet(st) {
+    const v = { client_id: st.spotify.client_id || "" };
+    const uri = st.spotify.redirect_uri;
+    sheet("Connect Spotify", (body) => {
+      const form = h("form", { class: "stack" });
+      const paint = (err = "", busy = false) => form.replaceChildren(...[
+        h("p", { class: "hint" }, "Spotify does not let open source apps share one key, so you create your own, once. ",
+          "Playing music needs Spotify Premium."),
+        h("ol", { class: "steps" },
+          h("li", {}, "Open the ", h("a", { class: "ext", href: "https://developer.spotify.com/dashboard", target: "_blank", rel: "noopener noreferrer" }, "Spotify developer dashboard"),
+            " and choose Create app. Name and description can be anything."),
+          h("li", {}, "As Redirect URI add exactly:", h("code", { class: "copy" }, uri || "PUBLIC_URL is missing in .env"),
+            h("button", { class: "link", type: "button", onClick: async () => { await navigator.clipboard?.writeText(uri); toast("Copied"); } }, "Copy")),
+          h("li", {}, "Tick Web API, save, then copy the Client ID from Settings.")),
+        field("Client ID", h("input", { value: v.client_id, autocomplete: "off", spellcheck: "false", placeholder: "32 letters and digits",
+          onInput: (e) => { v.client_id = e.target.value.trim(); } }), "Not a secret. You will not need the Client secret."),
+        err ? h("p", { class: "err", role: "alert" }, err) : null,
+        h("button", { class: "btn primary wide", type: "submit", disabled: busy || !uri }, busy ? "Opening Spotify…" : "Continue on Spotify")].filter(Boolean));
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault(); paint("", true);
+        try { const r = await call("/api/accounts/spotify/start", { method: "POST", body: v }); location.href = r.url; }
         catch (x) { paint(x.message); }
       });
       paint(); body.append(form);

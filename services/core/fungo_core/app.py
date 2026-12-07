@@ -7,15 +7,17 @@ import contextlib
 import hmac
 import json
 import logging
+import re
 import time
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import accounts, auth, cloud, notify, resolve, telegram
+from . import accounts, auth, cloud, notify, resolve, spotify, telegram
 from .agent import Agent
 from .collectors import Collectors
 from .config import cfg
@@ -42,6 +44,7 @@ class Deps:
         self.memory = Memory(self.db, self.router)
         self.gk = gk or Gatekeeper()
         self.vault = Vault(cfg.secrets_dir, cfg.secrets_key)
+        self.spotify = spotify.SpotifyLogin()
         self.agent = Agent(self.db, self.settings, self.router, self.memory, self.gk)
         self.collectors = Collectors(self.db, self.gk)
         self.proactive = Proactive(self.db, self.settings, self.router, self.memory)
@@ -428,12 +431,39 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     async def list_accounts():
         out: dict[str, Any] = {"demo": cfg.demo_accounts, "vault_ready": d.vault.ready,
                                "presets": accounts.PRESETS}
-        for name in ("mail", "calendar"):
+        for name in ("mail", "calendar", "spotify"):
             try:
-                out[name] = accounts.public(name, d.vault.get(name))
+                acct = d.vault.get(name)
+                out[name] = spotify.public(acct) if name == "spotify" else accounts.public(name, acct)
             except Exception:  # noqa: BLE001  unreadable (key changed): ask to connect again
                 out[name] = {"connected": False, "broken": True}
+        out["spotify"]["redirect_uri"] = spotify.redirect_uri(cfg.public_url) if cfg.public_url else ""
         return out
+
+    # Spotify: OAuth with the user's own app (ADR 0012). Signed in only, not in the wizard.
+    @app.post("/api/accounts/spotify/start", dependencies=[Depends(require)])
+    async def spotify_start(body: dict[str, Any]):
+        if not d.vault.ready:
+            raise HTTPException(503, "SECRETS_KEY is missing in .env: run make init, then make up.")
+        try:
+            return {"url": d.spotify.start(str(body.get("client_id") or ""))}
+        except spotify.SpotifyError as e:
+            raise HTTPException(400, str(e)) from e
+
+    # Spotify sends the browser back here. The session cookie is SameSite=Strict, so it is not
+    # sent on this cross-site redirect: the single-use state from /start is what authorizes it.
+    @app.get("/api/accounts/spotify/callback")
+    async def spotify_callback(state: str = "", code: str = "", error: str = ""):
+        try:
+            await d.spotify.finish(d.vault, d.gk, code, state, error)
+            target = "/#/apps?spotify=connected"
+        except spotify.SpotifyError as e:
+            log.info("spotify login failed: %s", e)
+            target = "/#/apps?" + urlencode({"spotify_error": str(e)})
+        except Exception:  # noqa: BLE001  network or an unexpected answer from Spotify
+            log.exception("spotify login failed")
+            target = "/#/apps?" + urlencode({"spotify_error": "Fungo could not finish the login with Spotify. Try again."})
+        return RedirectResponse(target, status_code=303)
 
     @app.put("/api/accounts/{name}", dependencies=[Depends(require_or_setup)])
     async def connect_account(name: str, body: dict[str, Any], request: Request):
@@ -447,9 +477,41 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
         except accounts.AccountError as e:
             raise HTTPException(400, str(e)) from e
 
+    # Home player: read through the background (read only) door, controls through the interactive
+    # one, so the connector's permission (Free, Ask first, Read only) applies to the buttons too.
+    @app.get("/api/spotify/now", dependencies=[Depends(require)])
+    async def spotify_now():
+        try:
+            if not d.vault.get("spotify"):
+                return {"connected": False}
+        except Exception:  # noqa: BLE001
+            return {"connected": False}
+        res = await d.gk.call("background", "spotify__now_playing", {})
+        if res.get("status") != "ok":
+            return {"connected": True, "active": False, "error": str(res.get("result") or res.get("message"))[:200]}
+        return spotify.for_home(res.get("data") or {})
+
+    @app.get("/api/spotify/art", dependencies=[Depends(require)])
+    async def spotify_art(u: str):
+        try:
+            body, ctype = await spotify.art(u)
+        except (spotify.SpotifyError, httpx.HTTPError) as e:
+            raise HTTPException(404, "No cover") from e
+        return Response(body, media_type=ctype, headers={"cache-control": "private, max-age=86400"})
+
+    @app.post("/api/spotify/{action}", dependencies=[Depends(require)])
+    async def spotify_control(action: str):
+        if action not in spotify.CONTROLS:
+            raise HTTPException(404, "Unknown control")
+        res = await d.gk.call("interactive", f"spotify__{action}", {})
+        if res.get("status") == "error":
+            raise HTTPException(400, re.sub(r"^(connector error: )?(Error executing tool \w+: )?", "",
+                                            str(res.get("result")))[:200])
+        return {"status": res.get("status"), "message": res.get("message", "")}
+
     @app.delete("/api/accounts/{name}", dependencies=[Depends(require)])
     async def disconnect_account(name: str):
-        if name not in ("mail", "calendar"):
+        if name not in ("mail", "calendar", "spotify"):
             raise HTTPException(404, "Unknown account")
         d.vault.delete(name)
         return {"connected": False}
@@ -510,7 +572,17 @@ def main() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO)
+    logging.getLogger("uvicorn.access").addFilter(_HideOAuthCode())
     uvicorn.run(create_app(), host="0.0.0.0", port=8200, log_level="info")
+
+
+class _HideOAuthCode(logging.Filter):
+    """The access log would print the one time code Spotify sends to the callback."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) >= 3 and "/callback?" in str(record.args[2]):
+            record.args = (*record.args[:2], str(record.args[2]).split("?")[0] + "?…", *record.args[3:])
+        return True
 
 
 if __name__ == "__main__":

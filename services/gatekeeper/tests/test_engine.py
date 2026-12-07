@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from gatekeeper.engine import BACKGROUND, INTERACTIVE
+from gatekeeper.policy import ConnectorPolicy
 
 from .conftest import make_engine
 
@@ -83,6 +84,18 @@ async def test_rate_limit(tmp_path):
         assert r["status"] == "pending_confirmation"
     r = await engine.call_tool(INTERACTIVE, "mail__send_message", {"to": "a@example.com"})
     assert r["status"] == "blocked"
+
+
+async def test_connector_with_own_budget(tmp_path):
+    engine, up, _ = make_engine(tmp_path, mode="read_write", limit=1)
+    engine.policy.connectors["spotify"] = ConnectorPolicy(
+        name="spotify", url="http://x", mode="read_write", tools={"pause": "write"}, write_per_hour=3)
+    for _ in range(3):
+        assert (await engine.call_tool(INTERACTIVE, "spotify__pause", {}))["status"] == "ok"
+    assert (await engine.call_tool(INTERACTIVE, "spotify__pause", {}))["status"] == "blocked"
+    # The shared budget did not move: mail can still write once.
+    assert (await engine.call_tool(INTERACTIVE, "mail__send_message", {}))["status"] == "ok"
+    assert (await engine.call_tool(INTERACTIVE, "mail__send_message", {}))["status"] == "blocked"
 
 
 async def test_mode_override_from_store(env):

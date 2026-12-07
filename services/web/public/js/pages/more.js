@@ -12,6 +12,11 @@ const section = (title, hint, ...rows) => h("section", { class: "spec" },
 
 export async function apps(main) {
   const list = await api("/api/connectors");
+  // Back from the Spotify login (the server redirects to #/apps?spotify=... ).
+  const back = new URLSearchParams(location.hash.split("?")[1] || "");
+  if (back.has("spotify")) toast("Spotify connected");
+  if (back.has("spotify_error")) toast(back.get("spotify_error"));
+  if (back.size) history.replaceState(null, "", "#/apps");
   main.append(crumbs("Apps"),
     h("h2", { class: "group" }, "Accounts"),
     accountsPanel(),

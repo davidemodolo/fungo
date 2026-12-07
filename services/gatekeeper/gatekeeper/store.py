@@ -116,13 +116,19 @@ class Store:
             out.append(d)
         return out
 
-    def writes_in_last_hour(self) -> int:
+    def writes_in_last_hour(self, only: str | None = None, exclude: tuple[str, ...] = ()) -> int:
+        """Writes allowed or queued in the last hour, of one connector or of all but some."""
+        sql = ("SELECT COUNT(*) FROM audit_log WHERE class='write' "
+               "AND decision IN ('allowed','pending') AND ts>?")
+        args: list = [time.time() - 3600]
+        if only is not None:
+            sql += " AND connector=?"
+            args.append(only)
+        if exclude:
+            sql += f" AND connector NOT IN ({','.join('?' * len(exclude))})"
+            args.extend(exclude)
         with self._cur() as c:
-            return c.execute(
-                "SELECT COUNT(*) FROM audit_log WHERE class='write' "
-                "AND decision IN ('allowed','pending') AND ts>?",
-                (time.time() - 3600,),
-            ).fetchone()[0]
+            return c.execute(sql, args).fetchone()[0]
 
     # mode overrides --------------------------------------------------------
     def get_modes(self) -> dict[str, str]:

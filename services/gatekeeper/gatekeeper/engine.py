@@ -88,7 +88,7 @@ class Engine:
         if cls == WRITE:
             if mode == "read_only":
                 return self._blocked(endpoint, connector, tool, cls, args, "connector is read only")
-            if self.store.writes_in_last_hour() >= self.policy.write_per_hour:
+            if self._over_budget(connector, cp):
                 return self._blocked(endpoint, connector, tool, cls, args, "write rate limit reached")
             if mode == "review":
                 summary = summarize(connector, tool, args, cp.summaries.get(tool))
@@ -111,6 +111,12 @@ class Engine:
         if res.get("data") is not None:
             out["data"] = res["data"]
         return out
+
+    def _over_budget(self, connector: str, cp) -> bool:
+        if cp.write_per_hour is not None:
+            return self.store.writes_in_last_hour(only=connector) >= cp.write_per_hour
+        own = tuple(n for n, c in self.policy.connectors.items() if c.write_per_hour is not None)
+        return self.store.writes_in_last_hour(exclude=own) >= self.policy.write_per_hour
 
     def _blocked(self, endpoint, connector, tool, cls, args, reason) -> dict[str, Any]:
         self.store.audit(endpoint, connector, tool, cls, "blocked", redact(args), reason, 0)
