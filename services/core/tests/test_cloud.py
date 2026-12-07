@@ -19,8 +19,10 @@ def openrouter(monkeypatch):
     def handler(req: httpx.Request) -> httpx.Response:
         seen.append((req.url.path, req.headers.get("authorization")))
         if req.url.path.endswith("/key"):
-            ok = req.headers.get("authorization") == "Bearer sk-or-good"
-            return httpx.Response(200 if ok else 401, json={"data": {"limit_remaining": 4.5}})
+            auth = req.headers.get("authorization")
+            left = 0 if auth == "Bearer sk-or-empty" else 4.5
+            return httpx.Response(200 if auth in ("Bearer sk-or-good", "Bearer sk-or-empty") else 401,
+                                  json={"data": {"limit_remaining": left}})
         return httpx.Response(200, json=MODELS)
 
     real = httpx.AsyncClient
@@ -40,6 +42,7 @@ async def test_good_key_and_model(openrouter):
     ("sk-or-good", "nobody/nothing", "no model called"),
     ("sk-or-good", "some/no-tools", "cannot use tools"),
     ("", "anthropic/claude-sonnet-5.5", "Paste your OpenRouter API key"),
+    ("sk-or-empty", "anthropic/claude-sonnet-5.5", "no credit left"),
 ])
 async def test_problems_are_explained(openrouter, key, model, words):
     r = await cloud.check(key, model)

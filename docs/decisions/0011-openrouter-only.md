@@ -14,8 +14,12 @@ Fungo is set up by its owner alone, so the setup must be one key and one choice.
 - Settings keep only `enabled`, `model`, `api_key`, `fallback`; keys of older versions
   (`provider`, `base_url`) are dropped when read. The base URL is `CLOUD_BASE_URL` in the
   environment (default `https://openrouter.ai/api/v1`), changed only by tests.
-- The default model is `anthropic/claude-sonnet-5.5`; the form suggests a few others, including
-  `qwen/qwen4-35b-a3b`, the same model as the local one, for a cheap fallback that behaves alike.
+- The default model is `anthropic/claude-haiku-5.5`, cheap and good with tools and images; the form
+  suggests a few others, including `qwen/qwen4-35b-a3b`, the same model as the local one, for a
+  cheap fallback that behaves alike, and Sonnet for harder questions.
+- Cloud requests send `max_tokens` (4096): without it OpenRouter reserves the model's whole output
+  window against the credit and refuses small balances with 402. Cloud errors (401, 402, 429)
+  become sentences the user can act on.
 - The key and the model are checked before saving: `GET /key` (refused key), `GET /models` (the
   model exists and supports tools, which chat needs for mail and calendar).
 - Requests carry `X-Title: Fungo` and no other identifying header.

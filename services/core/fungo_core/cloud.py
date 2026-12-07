@@ -10,10 +10,11 @@ import httpx
 from .config import cfg
 
 SUGGESTED = [
-    ("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5, strong all round"),
-    ("qwen/qwen4-35b-a3b", "Qwen4 35B A3B, the same model as the local one, very cheap"),
+    ("anthropic/claude-haiku-5.5", "Claude Haiku 5.5, cheap and good (default)"),
+    ("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash, the cheapest good one"),
+    ("qwen/qwen4-35b-a3b", "Qwen4 35B A3B, the same model as the local one"),
     ("google/gemini-3.8-flash", "Gemini 3.8 Flash, fast"),
-    ("openai/gpt-5.6-terra", "GPT 5.6 Terra"),
+    ("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5, stronger, about 20 times the price"),
 ]
 
 
@@ -39,5 +40,7 @@ async def check(api_key: str, model: str) -> dict[str, Any]:
     if "tools" not in (found.get("supported_parameters") or []):
         return {"ok": False, "error": f"{model} cannot use tools, so it could not read your mail or calendar. Choose another model."}
     info = k.json().get("data", {})
+    if info.get("limit_remaining") is not None and info["limit_remaining"] <= 0:
+        return {"ok": False, "error": "This key has no credit left. Raise its limit at openrouter.ai/keys."}
     return {"ok": True, "model": model, "remaining": info.get("limit_remaining"),
             "vision": "image" in (found.get("architecture", {}).get("input_modalities") or [])}
