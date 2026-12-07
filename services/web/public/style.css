@@ -297,8 +297,6 @@ body.thinking .orb i { animation-duration: 2.6s, 2.6s; }
 .pill .icon { margin-left: 3px; }
 .pill .tile { width: 18px; height: 18px; border-radius: 5px; } .pill .tile .icon { width: 11px; height: 11px; margin: 0; }
 .pill .t-cal small { display: none; } .pill .t-cal b { font-size: 9px; }
-.pill.wait { color: var(--ink); background: rgba(252,76,2,.1); }
-.dot-o { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); margin-left: 4px; animation: fade 1s ease-in-out infinite alternate; }
 .spin { width: 12px; height: 12px; margin-left: 3px; border-radius: 50%; border: 1.6px solid var(--ink-40); border-top-color: transparent; animation: turn .8s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
 .dots { display: inline-flex; gap: 5px; padding: 8px 0; }
@@ -438,3 +436,7 @@ a.ext::after { content: " \2197"; }
 }
 :root[data-theme="dark"] .avatar { color: hsl(var(--h) 40% 88%); background: hsl(var(--h) 22% 30%); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .avatar { color: hsl(var(--h) 40% 88%); background: hsl(var(--h) 22% 30%); } }
+
+/* An approval prepared in a chat sits under the answer that prepared it. */
+.msg .inline-approval { margin-top: 12px; }
+.msg .inline-approval .card { margin: 0; }

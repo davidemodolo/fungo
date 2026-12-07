@@ -1,5 +1,5 @@
 // Offline shell only. API calls are never cached: they carry private data.
-const CACHE = "fungo-shell-v4";
+const CACHE = "fungo-shell-v5";
 const SHELL = ["/", "/style.css", "/js/app.js", "/js/ui.js", "/js/api.js", "/js/composer.js", "/js/accounts.js", "/manifest.webmanifest", "/icons/icon.svg", "/fonts/figtree-latin-wght-normal.woff2"];
 
 self.addEventListener("install", (e) => {

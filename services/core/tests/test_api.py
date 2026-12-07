@@ -111,3 +111,11 @@ def test_internal_hook_requires_token(client, published):
     assert r.status_code == 200
     assert published[0]["title"] == "Approval needed"
     assert [a["label"] for a in published[0]["actions"]] == ["Approve", "Deny"]
+
+
+def test_http_client_does_not_log_urls():
+    import logging
+
+    from fungo_core import app  # noqa: F401
+
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
