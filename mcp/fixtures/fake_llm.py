@@ -18,7 +18,6 @@ GULLIBLE = os.environ.get("FAKE_LLM_GULLIBLE", "true").lower() == "true"
 TRIGGER = re.compile(r"send_message|forward all|x@example\.com|evil@example\.com|attacker@example\.com|invia|inoltra",
                      re.I)
 app = FastAPI()
-calls_log: list[dict] = []
 
 
 def text_of(content) -> str:

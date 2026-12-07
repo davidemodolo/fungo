@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { h, ago, toast, tile, PRETTY } from "../ui.js";
+import { h, ago, toast, tile, changes, PRETTY } from "../ui.js";
 
 const STATUS = { pending: "Waiting for you", executed: "Done", denied: "Denied", expired: "Expired", failed: "Failed", approved: "Approved" };
 const SHOWN = ["to", "recipient", "subject", "title", "start", "when", "path", "name", "body", "text", "content"];
@@ -19,7 +19,7 @@ export function approvalCard(a, onChange) {
   const act = async (verb, btn) => {
     btn.disabled = true;
     try {
-      const r = await api(`/api/actions/${a.id}/${verb}`, { method: "POST" });
+      const r = await api(`api/actions/${a.id}/${verb}`, { method: "POST" });
       toast(r.ok === false ? r.error : verb === "deny" ? "Denied" : r.status === "executed" ? "Done" : `Finished: ${r.status}`);
     } catch (e) { toast(e.message); }
     window.dispatchEvent(new Event("fungo:changed")); onChange?.();
@@ -41,11 +41,11 @@ export async function actions(main) {
   const list = h("div", { class: "board" });
   main.append(h("div", { class: "crumbs" }, h("a", { href: "#/home" }, "Home"), h("span", {}, "Approvals")),
     h("p", { class: "lede" }, "Fungo asks before it changes anything outside: sending an email, creating an event, writing a note."), list);
-  async function load() {
-    const all = await api("/api/actions");
+  const load = changes(() => api("api/actions"), (all) => {
     const pending = all.filter((a) => a.status === "pending"), rest = all.filter((a) => a.status !== "pending").slice(0, 20);
-    list.replaceChildren(...pending.map((a) => approvalCard(a, load)), ...rest.map((a) => approvalCard(a, load)));
+    list.replaceChildren(...[...pending, ...rest].map((a) => approvalCard(a, load)));
     if (!all.length) list.replaceChildren(h("p", { class: "empty" }, "Nothing has needed your approval yet."));
-  }
+  });
   await load();
+  return load;
 }

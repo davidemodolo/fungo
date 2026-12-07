@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import json
-import os
 import socket
 import subprocess
 import sys
@@ -12,7 +9,6 @@ import time
 
 import caldav
 import pytest
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from fungo_mcp import calendars, common, mail
 
@@ -20,9 +16,7 @@ KEY = "k" * 64
 
 
 def seal(path, name, data):
-    nonce = os.urandom(12)
-    ct = AESGCM(common.account_key(KEY, name)).encrypt(nonce, json.dumps(data).encode(), name.encode())
-    path.write_bytes(base64.b64encode(nonce + ct))
+    path.write_bytes(common.seal(data, KEY, name))
 
 
 @pytest.fixture
@@ -30,8 +24,6 @@ def secret(tmp_path, monkeypatch):
     f = tmp_path / "credentials.enc"
     monkeypatch.setattr(common, "SECRET_FILE", f)
     monkeypatch.setenv("SECRETS_KEY", KEY)
-    for k in ("IMAP_HOST", "ICS_URL"):
-        monkeypatch.delenv(k, raising=False)
     return f
 
 
@@ -42,12 +34,9 @@ def test_not_connected_is_a_clear_message(secret):
         calendars.list_events()
 
 
-def test_mail_reads_the_sealed_account_and_falls_back_to_env(secret, monkeypatch):
+def test_mail_reads_the_sealed_account(secret):
     seal(secret, "mail", {"imap_host": "imap.example.com", "user": "me", "password": "p"})
     assert mail._acct()["imap_host"] == "imap.example.com"
-    secret.unlink()
-    monkeypatch.setenv("IMAP_HOST", "legacy.example.com")
-    assert mail._acct()["imap_host"] == "legacy.example.com"
 
 
 def test_a_file_sealed_for_another_account_is_refused(secret):

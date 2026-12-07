@@ -7,7 +7,7 @@ export async function login(onDone) {
   const btn = h("button", { class: "btn primary wide", type: "submit" }, "Sign in");
   const form = h("form", { class: "stage", onSubmit: async (e) => {
     e.preventDefault(); err.textContent = ""; btn.disabled = true;
-    try { await api("/api/login", { method: "POST", body: { password: pw.value } }); onDone(); }
+    try { await api("api/login", { method: "POST", body: { password: pw.value } }); onDone(); }
     catch (x) { err.textContent = x.message; }
     btn.disabled = false;
   } },

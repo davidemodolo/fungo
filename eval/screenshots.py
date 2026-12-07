@@ -5,32 +5,20 @@ make screenshots resets the dev stack first. Output: docs/screenshots/*.png"""
 
 from __future__ import annotations
 
-import shutil
-import subprocess
 import sys
-from pathlib import Path
 
+from harness import BASE, ROOT, browser_path, setup_token
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs/screenshots"
-BASE = "http://127.0.0.1:8088"
 PASSWORD = "screenshots-password-1"
 PHONE = {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
 DESKTOP = {"viewport": {"width": 1440, "height": 900}, "device_scale_factor": 1}
 
 
-def browser_path() -> str:
-    for name in ("brave-browser-beta", "brave-browser", "google-chrome", "chromium", "chromium-browser"):
-        if shutil.which(name):
-            return shutil.which(name)  # type: ignore[return-value]
-    sys.exit("no Chromium based browser found")
-
-
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    token = subprocess.run(["docker", "compose", "--env-file", ".env", "--env-file", "dev.env", "exec", "-T", "core",
-                            "printenv", "SETUP_TOKEN"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    token = setup_token()
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=browser_path(), headless=True)
         ctx = b.new_context(**PHONE)

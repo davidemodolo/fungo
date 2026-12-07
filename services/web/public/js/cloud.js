@@ -20,6 +20,6 @@ export function cloudFields(cloud, models, { saved = false } = {}) {
 
 // Returns null when the key and model work, otherwise the message to show.
 export async function checkCloud(cloud, headers = {}) {
-  const r = await api("/api/cloud/check", { method: "POST", body: { api_key: cloud.api_key || "", model: cloud.model || "" }, headers });
+  const r = await api("api/cloud/check", { method: "POST", body: { api_key: cloud.api_key || "", model: cloud.model || "" }, headers });
   return r.ok ? null : r.error;
 }

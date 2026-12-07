@@ -6,38 +6,17 @@ Screenshots go to eval/results/ui/."""
 
 from __future__ import annotations
 
-import json
-import shutil
-import subprocess
+import re
 import sys
-from pathlib import Path
 
+from harness import BASE, ROOT, browser_path, check, failures, setup_token
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "eval/results/ui"
-BASE = "http://127.0.0.1:8088"
 PASSWORD = "ui-test-password-1"
-failures: list[str] = []
-
-
-def check(name: str, ok: bool, detail: str = "") -> None:
-    print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail and not ok else ""))
-    if not ok:
-        failures.append(name)
-
-
-def browser_path() -> str:
-    for name in ("brave-browser-beta", "brave-browser", "google-chrome", "chromium", "chromium-browser"):
-        if shutil.which(name):
-            return shutil.which(name)  # type: ignore[return-value]
-    sys.exit("no Chromium based browser found")
-
-
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    token = subprocess.run(["docker", "compose", "--env-file", ".env", "--env-file", "dev.env", "exec", "-T", "core",
-                            "printenv", "SETUP_TOKEN"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    token = setup_token()
     errors: list[str] = []
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=browser_path(), headless=True, args=["--no-sandbox"])
@@ -130,19 +109,32 @@ def main() -> int:
         expect(inline.first.locator(".state.s-executed")).to_be_visible(timeout=15000)
         check("approving in the chat runs the action and shows Done", True)
 
+        print("Live updates (no page reload)")
+        page.get_by_role("button", name="Home").click()
+        expect(page.locator(".hello h1")).to_be_visible()
+        page.wait_for_timeout(1500)
+        before = page.locator(".card.approval").count()
+        other = b.new_context()   # a second device, signed in on its own
+        other.request.post(BASE + "/api/login", data={"password": PASSWORD})
+        other.request.post(BASE + "/api/chat", data={"message": "Reply to Mario that Friday works"}, timeout=60000)
+        expect(page.locator(".card.approval")).to_have_count(before + 1, timeout=15000)
+        check("an approval asked on another device shows up on Home by itself", True)
+        other.close()
+
         print("Memory, apps, activity, settings")
         page.get_by_role("button", name="Menu").click()
         page.get_by_role("link", name="Memory").click()
         page.screenshot(path=OUT / "08-memory.png")
+        # A closed sheet stays on the page (inert) while it fades out: act on the open one only.
+        sheet = page.locator("dialog.sheet[open]")
         page.get_by_role("button", name="Memory", exact=True).click()
-        area = page.get_by_role("textbox", name="Memory", exact=True)
-        expect(area).to_have_value(__import__("re").compile("biscotto", __import__("re").I))
+        expect(sheet.get_by_role("textbox", name="Memory", exact=True)).to_have_value(re.compile("biscotto", re.I))
         check("memory shows the learned fact", True)
-        page.get_by_role("button", name="Close").click()
+        sheet.get_by_role("button", name="Close").click()
         page.get_by_role("button", name="Profile", exact=True).click()
-        expect(page.get_by_role("textbox", name="Profile", exact=True)).to_have_value(__import__("re").compile("Davide"))
-        page.get_by_role("textbox", name="Profile", exact=True).fill("# Profile\nMy name is Davide Edited.")
-        page.get_by_role("button", name="Save").click()
+        expect(sheet.get_by_role("textbox", name="Profile", exact=True)).to_have_value(re.compile("Davide"))
+        sheet.get_by_role("textbox", name="Profile", exact=True).fill("# Profile\nMy name is Davide Edited.")
+        sheet.get_by_role("button", name="Save").click()
         expect(page.get_by_text("Saved").first).to_be_visible()
         page.get_by_role("button", name="Menu").click()
         page.get_by_role("link", name="Apps").click()

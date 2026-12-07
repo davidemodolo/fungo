@@ -29,8 +29,9 @@ create a Google Cloud or Spotify developer project, breaks that.
   `.env`": `.env` keeps the master key, the app keeps what the user typed. The sealing protects
   copies of `data/` (backups, a disk taken elsewhere); it does not protect against someone who
   already has both `data/` and `.env`.
-- The old `.env` variables (`IMAP_HOST`, `ICS_URL`...) still work when no account was connected.
-- **Later, optional, "bring your own":** "Connect Google" (OAuth) and Spotify, each with the user's
+- Accounts are connected only from the app. The first versions also read `IMAP_HOST`, `ICS_URL`
+  and similar variables from `.env`; that second path was removed before the first release.
+- **Later, optional, "bring your own":** "Connect Google" (OAuth) and Spotify (done, ADR 0012), each with the user's
   own client created with a guide, never a client shared by the project.
 
 ## Consequences

@@ -1,0 +1,70 @@
+# Documentation site (GitHub Pages), built with make docs. The live demo is added to site/demo by
+# scripts/build_demo.py.
+site_name: Fungo
+site_description: An open source, local first personal assistant that runs on your own GPU.
+site_url: https://davidemodolo.github.io/fungo/
+repo_url: https://github.com/davidemodolo/fungo
+repo_name: davidemodolo/fungo
+edit_uri: edit/main/docs/
+copyright: MIT License
+
+docs_dir: docs
+
+theme:
+  name: material
+  # The app's own icon, from the demo copy of the app that build_demo.py adds to the site.
+  logo: demo/icons/icon.svg
+  favicon: demo/icons/icon.svg
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue grey
+      accent: teal
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue grey
+      accent: teal
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences
+  - pymdownx.details
+
+nav:
+  - Home: index.md
+  - Try the demo: try.md
+  - Install: install.md
+  - Using Fungo: user/guide.md
+  - Apps and accounts: apps.md
+  - Security and privacy: security.md
+  - How it works: architecture.md
+  - Development: development.md
+  - Decisions:
+      - decisions/index.md
+      - decisions/0001-orchestrator.md
+      - decisions/0002-model-router.md
+      - decisions/0003-pwa-without-build-step.md
+      - decisions/0004-network-and-edge.md
+      - decisions/0005-gatekeeper.md
+      - decisions/0006-connectors.md
+      - decisions/0007-embeddings-and-speech.md
+      - decisions/0008-testing-with-a-fake-model.md
+      - decisions/0009-visual-design.md
+      - decisions/0010-accounts-and-credentials.md
+      - decisions/0011-openrouter-only.md
+      - decisions/0012-spotify.md
+      - decisions/0013-live-updates.md
+      - decisions/0014-docs-and-demo.md

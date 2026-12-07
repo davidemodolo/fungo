@@ -100,7 +100,7 @@ def test_home_player_and_controls(client, env):
         "item": {"name": "Song", "artists": "Band", "image": "https://i.scdn.co/image/ab67616d00001e02aaaa"}}}
     now = client.get("/api/spotify/now").json()
     assert now["active"] and now["device"] == "Phone"
-    assert now["item"]["image"].startswith("/api/spotify/art?u=https%3A%2F%2Fi.scdn.co")
+    assert now["item"]["image"].startswith("api/spotify/art?u=https%3A%2F%2Fi.scdn.co")
     env.gk.responses["spotify__now_playing"]["data"]["item"]["image"] = "https://evil.example/x.png"
     assert "image" not in client.get("/api/spotify/now").json()["item"]
     assert client.get("/api/spotify/art", params={"u": "https://evil.example/image/abcdef0123456789"}).status_code == 404

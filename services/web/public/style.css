@@ -2,10 +2,10 @@
    one action that matters, and a warm glow when the assistant is thinking or listening. */
 
 @font-face { font-family: "Figtree"; font-style: normal; font-display: swap; font-weight: 300 900;
-  src: url("/fonts/figtree-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("fonts/figtree-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Figtree"; font-style: normal; font-display: swap; font-weight: 300 900;
-  src: url("/fonts/figtree-latin-ext-wght-normal.woff2") format("woff2-variations");
+  src: url("fonts/figtree-latin-ext-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 :root {
@@ -210,9 +210,9 @@ details.more summary::after { content: " ›"; }
 details.more[open] summary::after { content: " ⌄"; }
 details.more pre { margin-top: 8px; background: var(--card-in); border-radius: 12px; padding: 10px; color: var(--ink-80); }
 .state { font-size: 12px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--ink-60); white-space: nowrap; }
-.s-executed, .s-ok { color: var(--green); background: rgba(29,138,78,.1); }
+.s-executed { color: var(--green); background: rgba(29,138,78,.1); }
 .s-denied, .s-failed, .s-expired { color: var(--red); background: rgba(217,45,32,.08); }
-.s-pending, .s-review { color: var(--amber); background: rgba(183,121,31,.1); }
+.s-pending { color: var(--amber); background: rgba(183,121,31,.1); }
 
 /* App tiles */
 .tile { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--ink-80); }
@@ -399,26 +399,29 @@ a.ext::after { content: " \2197"; }
 @media (min-width: 760px) { .save { padding-left: 292px; } }
 
 /* ---- Sheet (dialog) ---- */
+/* Opening and closing are CSS transitions on [open]. close() ends the modal state at once, so the
+   page takes clicks again while the sheet fades; "overlay" keeps it painted during the fade
+   (browsers without it simply hide it). */
 .sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 88dvh; border-radius: 26px 26px 0 0;
   background: var(--panel); color: var(--ink); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 -10px 40px -10px rgba(0,0,0,.25); display: flex; flex-direction: column; animation: up .28s cubic-bezier(.2,.8,.2,1); }
-.sheet::backdrop { background: rgba(20,24,28,.18); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: fadein .2s ease; }
-.sheet.closing { animation: down .18s ease-in forwards; }
-.sheet.closing::backdrop { opacity: 0; transition: opacity .18s; }
+  box-shadow: 0 -10px 40px -10px rgba(0,0,0,.25); flex-direction: column;
+  --away: translateY(40px);
+  transition: opacity .2s ease, transform .26s cubic-bezier(.2,.8,.2,1), overlay .26s allow-discrete, display .26s allow-discrete; }
+.sheet[open] { display: flex; }
+.sheet:not([open]) { opacity: 0; transform: var(--away); pointer-events: none; transition-timing-function: ease-in; }
+@starting-style { .sheet[open] { opacity: 0; transform: var(--away); } }
+.sheet::backdrop { background: rgba(20,24,28,.18); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  transition: opacity .2s ease, overlay .26s allow-discrete, display .26s allow-discrete; }
+.sheet:not([open])::backdrop { opacity: 0; }
+@starting-style { .sheet[open]::backdrop { opacity: 0; } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px 20px; }
 .sheet-head h2 { font-size: 17px; }
 .sheet-head .round { width: 36px; height: 36px; box-shadow: none; background: var(--soft); }
 .sheet-body { padding: 6px 20px calc(env(safe-area-inset-bottom) + 20px); overflow-y: auto; display: grid; gap: 12px; }
 .sheet-actions { padding-top: 4px; }
 @media (min-width: 700px) {
-  .sheet { margin: auto; border-radius: 26px; animation: pop .22s cubic-bezier(.2,.8,.2,1); }
-  .sheet.closing { animation: fadeout .15s ease-in forwards; }
+  .sheet { margin: auto; border-radius: 26px; --away: scale(.97); }
 }
-@keyframes up { from { transform: translateY(40px); opacity: 0; } }
-@keyframes down { to { transform: translateY(40px); opacity: 0; } }
-@keyframes pop { from { transform: scale(.97); opacity: 0; } }
-@keyframes fadein { from { opacity: 0; } }
-@keyframes fadeout { to { opacity: 0; } }
 .menu { display: grid; gap: 2px; }
 .menu a { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 14px; text-decoration: none; color: var(--ink-40); }
 .menu a:hover { background: var(--soft); }

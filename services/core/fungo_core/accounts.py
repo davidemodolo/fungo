@@ -142,9 +142,28 @@ def public(name: str, acct: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _error_text(res: dict[str, Any]) -> str:
+def tool_error(res: dict[str, Any]) -> str:
+    """The message of a failed gatekeeper call, without the MCP and gatekeeper prefixes."""
     text = str(res.get("result") or res.get("message") or "")
-    text = re.sub(r"^(connector error: )?(Error executing tool \w+: )?", "", text)
+    return re.sub(r"^(connector error: )?(Error executing tool \w+: )?", "", text)
+
+
+async def save_tested(vault: Vault, gk: Gatekeeper, name: str, acct: dict[str, Any]) -> str:
+    """Save the account, run the connector's check_connection through the gatekeeper (read only
+    endpoint) and put the previous account back if it fails. Returns the error, empty when ok."""
+    previous = vault.raw(name)
+    vault.put(name, acct)
+    try:
+        res = await gk.call("background", f"{name}__check_connection", {})
+    except Exception as e:  # noqa: BLE001
+        res = {"status": "error", "result": str(e)}
+    if res.get("status") == "ok":
+        return ""
+    vault.restore(name, previous)
+    return tool_error(res) or "no answer from the connector"
+
+
+def _friendly(text: str) -> str:
     low = text.lower()
     if "authenticationfailed" in low or "invalid credentials" in low or "401" in low or "login failed" in low:
         return "The provider refused the login. Check the address and the app password."
@@ -158,15 +177,8 @@ def _error_text(res: dict[str, Any]) -> str:
 
 
 async def connect(vault: Vault, gk: Gatekeeper, name: str, body: dict[str, Any]) -> dict[str, Any]:
-    """Save, test through the gatekeeper (read only endpoint), and roll back if the test fails."""
+    """Save, test and roll back on failure (save_tested)."""
     acct = build_mail(body) if name == "mail" else build_calendar(body)
-    previous = vault.raw(name)
-    vault.put(name, acct)
-    try:
-        res = await gk.call("background", f"{name}__check_connection", {})
-    except Exception as e:  # noqa: BLE001
-        res = {"status": "error", "result": str(e)}
-    if res.get("status") != "ok":
-        vault.restore(name, previous)
-        raise AccountError(_error_text(res))
+    if err := await save_tested(vault, gk, name, acct):
+        raise AccountError(_friendly(err))
     return public(name, acct)

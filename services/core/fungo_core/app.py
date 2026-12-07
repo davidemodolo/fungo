@@ -7,7 +7,6 @@ import contextlib
 import hmac
 import json
 import logging
-import re
 import time
 from typing import Any
 from urllib.parse import urlencode
@@ -22,6 +21,7 @@ from .agent import Agent
 from .collectors import Collectors
 from .config import cfg
 from .db import DB
+from .events import AnnounceChanges, Bus
 from .gk import Gatekeeper
 from .llm import Router
 from .memory import Memory
@@ -48,7 +48,8 @@ class Deps:
         self.agent = Agent(self.db, self.settings, self.router, self.memory, self.gk)
         self.collectors = Collectors(self.db, self.gk)
         self.proactive = Proactive(self.db, self.settings, self.router, self.memory)
-        self.jobs = Jobs(self.db, self.settings)
+        self.bus = Bus()
+        self.jobs = Jobs(self.db, self.settings, on_done=lambda name: self.bus.publish(f"job:{name}"))
         self.jobs.register("collect", self._collect)
         self.jobs.register("process", self.proactive.process)
         self.jobs.register("digest", self.proactive.digest)
@@ -118,23 +119,35 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     app = FastAPI(title="Fungo core", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.deps = d
 
+    app.add_middleware(AnnounceChanges, bus=d.bus)
+
+    def ip(request: Request) -> str:
+        return request.client.host if request.client else "?"
+
+    def need_vault() -> None:
+        if not d.vault.ready:
+            raise HTTPException(503, "SECRETS_KEY is missing in .env: run make init, then make up.")
+
+    def signed_in(request: Request) -> bool:
+        return auth.valid_session(d.db, request.cookies.get(auth.COOKIE))
+
+    def check_setup_token(request: Request, tok: str) -> None:
+        auth.check_rate(ip(request))
+        if cfg.setup_token and not hmac.compare_digest(tok, cfg.setup_token):
+            auth.record_failure(ip(request))
+            raise HTTPException(403, "Wrong setup token (see SETUP_TOKEN in .env)")
+
     def require(request: Request) -> None:
-        if not auth.valid_session(d.db, request.cookies.get(auth.COOKIE)):
+        if not signed_in(request):
             raise HTTPException(401, "Not signed in")
 
     def require_or_setup(request: Request) -> None:
         """Signed in, or still in the first run wizard with the right setup token."""
-        if auth.valid_session(d.db, request.cookies.get(auth.COOKIE)):
+        if signed_in(request):
             return
-        tok = request.headers.get("x-setup-token", "")
-        if not d.settings.configured:
-            auth.check_rate(request.client.host if request.client else "?")
-        if not d.settings.configured and (not cfg.setup_token or hmac.compare_digest(tok, cfg.setup_token)):
-            return
-        if not d.settings.configured:
-            auth.record_failure(request.client.host if request.client else "?")
-            raise HTTPException(403, "Wrong setup token (see SETUP_TOKEN in .env)")
-        raise HTTPException(401, "Not signed in")
+        if d.settings.configured:
+            raise HTTPException(401, "Not signed in")
+        check_setup_token(request, request.headers.get("x-setup-token", ""))
 
     def require_internal(request: Request) -> None:
         tok = request.headers.get("authorization", "")
@@ -169,7 +182,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
             pass
         return {"services": out, "ram_mb": mem, "cloud_available": d.router.cloud_available()}
 
-    @app.get("/api/health/ping")
+    @app.get("/api/health/ping")  # the container healthcheck (services/core/Dockerfile)
     async def ping():
         return {"ok": True}
 
@@ -194,10 +207,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     async def setup_complete(body: SetupBody, request: Request, response: Response):
         if d.settings.configured:
             raise HTTPException(403, "Setup is already done")
-        auth.check_rate(request.client.host if request.client else "?")
-        if cfg.setup_token and not hmac.compare_digest(body.setup_token, cfg.setup_token):
-            auth.record_failure(request.client.host if request.client else "?")
-            raise HTTPException(403, "Wrong setup token (see SETUP_TOKEN in .env)")
+        check_setup_token(request, body.setup_token)
         try:
             auth.set_password(d.db, body.password)
         except ValueError as e:
@@ -226,9 +236,9 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     # ---- auth -----------------------------------------------------------------------
     @app.post("/api/login")
     async def login(body: LoginBody, request: Request, response: Response):
-        auth.check_rate(request.client.host if request.client else "?")
+        auth.check_rate(ip(request))
         if not auth.verify_password(d.db, body.password):
-            auth.record_failure(request.client.host if request.client else "?")
+            auth.record_failure(ip(request))
             raise HTTPException(401, "Wrong password")
         response.set_cookie(value=auth.new_session(d.db), **auth.cookie_args())
         return {"ok": True}
@@ -243,7 +253,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
 
     @app.get("/api/me")
     async def me(request: Request):
-        return {"signed_in": auth.valid_session(d.db, request.cookies.get(auth.COOKIE)),
+        return {"signed_in": signed_in(request),
                 "setup_done": d.settings.configured}
 
     # ---- health (authenticated) ---------------------------------------------------------
@@ -257,6 +267,11 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
         return {"server": cfg.ntfy_public_url, "topic": cfg.ntfy_topic, "user": cfg.ntfy_user,
                 "password": cfg.ntfy_password}
 
+    @app.get("/api/events", dependencies=[Depends(require)])
+    async def events():
+        return StreamingResponse(d.bus.stream(), media_type="text/event-stream",
+                                 headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+
     # ---- chat ---------------------------------------------------------------------------
     @app.post("/api/chat", dependencies=[Depends(require)])
     async def chat(body: ChatBody):
@@ -266,6 +281,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
         async def gen():
             async for ev in d.agent.chat(body.message, body.conversation_id, body.images or None, body.force):
                 yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            d.bus.publish("chat")  # a new conversation, maybe a new memory, for the other screens
 
         return StreamingResponse(gen(), media_type="text/event-stream",
                                  headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
@@ -416,7 +432,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     # ---- cloud model (OpenRouter) ----------------------------------------------------------
     @app.post("/api/cloud/check", dependencies=[Depends(require_or_setup)])
     async def cloud_check(body: dict[str, Any], request: Request):
-        auth.check_rate(request.client.host if request.client else "?")
+        auth.check_rate(ip(request))
         key = str(body.get("api_key") or "")
         if key in ("", "********"):
             key = d.settings.all()["cloud"].get("api_key") or ""
@@ -443,8 +459,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     # Spotify: OAuth with the user's own app (ADR 0012). Signed in only, not in the wizard.
     @app.post("/api/accounts/spotify/start", dependencies=[Depends(require)])
     async def spotify_start(body: dict[str, Any]):
-        if not d.vault.ready:
-            raise HTTPException(503, "SECRETS_KEY is missing in .env: run make init, then make up.")
+        need_vault()
         try:
             return {"url": d.spotify.start(str(body.get("client_id") or ""))}
         except spotify.SpotifyError as e:
@@ -469,9 +484,8 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     async def connect_account(name: str, body: dict[str, Any], request: Request):
         if name not in ("mail", "calendar"):
             raise HTTPException(404, "Unknown account")
-        if not d.vault.ready:
-            raise HTTPException(503, "SECRETS_KEY is missing in .env: run make init, then make up.")
-        auth.check_rate(request.client.host if request.client else "?")
+        need_vault()
+        auth.check_rate(ip(request))
         try:
             return await accounts.connect(d.vault, d.gk, name, body)
         except accounts.AccountError as e:
@@ -482,13 +496,14 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     @app.get("/api/spotify/now", dependencies=[Depends(require)])
     async def spotify_now():
         try:
-            if not d.vault.get("spotify"):
-                return {"connected": False}
-        except Exception:  # noqa: BLE001
+            connected = bool(d.vault.get("spotify"))
+        except Exception:  # noqa: BLE001  unreadable vault counts as not connected
+            connected = False
+        if not connected:
             return {"connected": False}
         res = await d.gk.call("background", "spotify__now_playing", {})
         if res.get("status") != "ok":
-            return {"connected": True, "active": False, "error": str(res.get("result") or res.get("message"))[:200]}
+            return {"connected": True, "active": False, "error": accounts.tool_error(res)[:200]}
         return spotify.for_home(res.get("data") or {})
 
     @app.get("/api/spotify/art", dependencies=[Depends(require)])
@@ -505,8 +520,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
             raise HTTPException(404, "Unknown control")
         res = await d.gk.call("interactive", f"spotify__{action}", {})
         if res.get("status") == "error":
-            raise HTTPException(400, re.sub(r"^(connector error: )?(Error executing tool \w+: )?", "",
-                                            str(res.get("result")))[:200])
+            raise HTTPException(400, accounts.tool_error(res)[:200])
         return {"status": res.get("status"), "message": res.get("message", "")}
 
     @app.delete("/api/accounts/{name}", dependencies=[Depends(require)])
@@ -523,7 +537,8 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
 
     @app.put("/api/settings", dependencies=[Depends(require)])
     async def put_settings(patch: dict[str, Any]):
-        patch.pop("language", None) if patch.get("language") not in ("it", "en") else None
+        if patch.get("language") not in ("it", "en"):
+            patch.pop("language", None)
         out = d.settings.update(patch)
         d.jobs.schedule()
         return out
@@ -545,6 +560,7 @@ def create_app(deps: Deps | None = None, run_background: bool = True) -> FastAPI
     # ---- internal hooks and notification actions -------------------------------------------------
     @app.post("/internal/gatekeeper-event", dependencies=[Depends(require_internal)])
     async def gatekeeper_event(ev: dict[str, Any]):
+        d.bus.publish("actions")
         if ev.get("kind") == "pending":
             await notify.notify_pending_action(ev["id"], ev["summary"])
         elif ev.get("kind") == "outcome":
@@ -573,7 +589,8 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("uvicorn.access").addFilter(_HideOAuthCode())
-    uvicorn.run(create_app(), host="0.0.0.0", port=8200, log_level="info")
+    # Open event streams never end on their own: do not wait for them on shutdown.
+    uvicorn.run(create_app(), host="0.0.0.0", port=8200, log_level="info", timeout_graceful_shutdown=3)
 
 
 class _HideOAuthCode(logging.Filter):

@@ -19,8 +19,9 @@ log = logging.getLogger("fungo.jobs")
 
 
 class Jobs:
-    def __init__(self, db: DB, settings: Settings):
+    def __init__(self, db: DB, settings: Settings, on_done: Callable[[str], None] | None = None):
         self.db, self.settings = db, settings
+        self.on_done = on_done  # told the job name after every run, whatever the outcome
         self.sched = AsyncIOScheduler(timezone=cfg.tz)
         self.funcs: dict[str, Callable[[], Awaitable[Any]]] = {}
 
@@ -29,16 +30,18 @@ class Jobs:
 
     async def run(self, name: str) -> Any:
         run_id = self.db.job_start(name)
+        out = None
         try:
             out = await self.funcs[name]()
             self.db.job_end(run_id, "ok")
-            return out
         except LLMUnavailable as e:
             self.db.job_end(run_id, "skipped", f"model unavailable: {e}")
         except Exception as e:  # noqa: BLE001
             log.exception("job %s failed", name)
             self.db.job_end(run_id, "error", str(e))
-        return None
+        if self.on_done:
+            self.on_done(name)
+        return out
 
     def schedule(self) -> None:
         s = self.settings.all()

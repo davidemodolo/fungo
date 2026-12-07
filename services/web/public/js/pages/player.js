@@ -62,7 +62,7 @@ export function player(main, relayout) {
     // The first call runs before the router puts Home on screen; later ones stop once it is gone.
     if (poll && !main.isConnected) { stop(); return false; }
     let s;
-    try { s = await api("/api/spotify/now"); } catch { s = { connected: false }; }
+    try { s = await api("api/spotify/now"); } catch { s = { connected: false }; }
     const was = self.active;
     state = s; self.active = !!(s.connected && s.active);
     if (self.active) paint();
@@ -73,7 +73,7 @@ export function player(main, relayout) {
 
   async function control(action) {
     try {
-      const r = await api(`/api/spotify/${action}`, { method: "POST" });
+      const r = await api(`api/spotify/${action}`, { method: "POST" });
       if (r.status === "pending_confirmation") toast("Waiting for your approval");
       else if (r.status === "blocked") toast(r.message || "Not allowed");
     } catch (x) { toast(x.message); }

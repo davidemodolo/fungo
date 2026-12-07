@@ -60,19 +60,20 @@ class Router:
             return None
         return base, {"authorization": f"Bearer {c['api_key']}", "x-title": "Fungo"}, c["model"]
 
+    def _target(self, target: str) -> tuple[str, dict[str, str], str] | None:
+        return self._local() if target == "local" else self._cloud()
+
     def cloud_available(self) -> bool:
         return self._cloud() is not None
 
     def plan(self, logical: str, force: str | None = None) -> list[str]:
         """Ordered list of targets to try."""
-        if logical == "local" or logical == "background":
+        if logical in ("local", "background"):
             return ["local"]
         if logical == "cloud":
             return ["cloud"]
-        if force == "cloud":
-            return ["cloud"]
-        if force == "local":
-            return ["local"]
+        if force in ("local", "cloud"):
+            return [force]
         fb = self.settings.all()["cloud"]["fallback"]
         return ["local", "cloud"] if fb and self.cloud_available() else ["local"]
 
@@ -95,7 +96,7 @@ class Router:
         """Non streaming completion. Returns (response json, target used)."""
         last: Exception | None = None
         for target in self.plan(logical, force):
-            conf = self._local() if target == "local" else self._cloud()
+            conf = self._target(target)
             if conf is None:
                 last = LLMUnavailable("cloud is not configured")
                 continue
@@ -119,7 +120,7 @@ class Router:
         Falls back only before the first chunk was produced."""
         last: Exception | None = None
         for target in self.plan(logical, force):
-            conf = self._local() if target == "local" else self._cloud()
+            conf = self._target(target)
             if conf is None:
                 last = LLMUnavailable("cloud is not configured")
                 continue
@@ -175,10 +176,3 @@ class Router:
         except Exception:  # noqa: BLE001
             return False  # unknown: the request itself will fail cleanly if Sqush is down
         return False
-
-    async def local_up(self) -> bool:
-        try:
-            async with httpx.AsyncClient(timeout=5) as c:
-                return (await c.get(f"{cfg.sqush_url}/v1/models")).status_code == 200
-        except Exception:  # noqa: BLE001
-            return False
