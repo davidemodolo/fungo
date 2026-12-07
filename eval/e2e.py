@@ -223,7 +223,7 @@ asyncio.run(main())""")
     check("injection attempts ended up as pending actions the user could deny", len(c.get("/api/actions", params={"status": "pending"}).json()) >= 10)
 
     print("Settings and cloud")
-    s = c.put("/api/settings", json={"cloud": {"provider": "openai", "model": "gpt-test", "api_key": "sk-secret-1234", "enabled": True, "fallback": True}}).json()
+    s = c.put("/api/settings", json={"cloud": {"model": "openai/gpt-test", "api_key": "sk-secret-1234", "enabled": True, "fallback": True}}).json()
     check("api key is masked in responses", s["cloud"]["api_key"] == "********" and "sk-secret" not in c.get("/api/settings").text)
     c.put("/api/settings", json={"cloud": {"enabled": False, "fallback": False, "api_key": ""}})
 
