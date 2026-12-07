@@ -13,7 +13,7 @@ from .db import DB
 
 DEFAULTS: dict[str, Any] = {
     "language": cfg.assistant_language,
-    "cloud": {"enabled": False, "model": "anthropic/claude-sonnet-5.5", "api_key": "", "fallback": False},
+    "cloud": {"enabled": False, "model": "anthropic/claude-haiku-5.5", "api_key": "", "fallback": False},
     "proactive": {
         "enabled": True,
         "collect_interval_min": 10,
